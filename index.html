@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>赛历脉冲 · 大学生竞赛实时状态监控</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #fafafa;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Minimalist Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <!-- Brand + Live Clock -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="radar" class="w-4 h-4"></i>
+        </div>
+        <span class="font-bold text-base tracking-tight text-slate-900 truncate">赛历脉冲</span>
+        <span class="hidden sm:inline-block text-slate-300">|</span>
+        <span id="live-clock" class="hidden sm:inline-block font-mono-num text-xs text-slate-500">--/-- --:--:--</span>
+      </div>
+
+      <!-- Primary Information Views -->
+      <nav class="flex items-center gap-1 sm:gap-2" role="tablist">
+        <button type="button" data-view="dashboard" class="view-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold text-slate-900 bg-slate-100 transition">
+          赛事看板
+        </button>
+        <button type="button" data-view="timeline" class="view-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-900 transition">
+          赛程轴
+        </button>
+        <button type="button" data-view="catalog" class="view-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-900 transition">
+          全量目录 <span id="catalog-count-badge" class="text-[11px] text-slate-400 font-normal">162</span>
+        </button>
+      </nav>
+
+      <!-- Share + Settings Trigger (Separated from Info) -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-share-link" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition" title="复制当前页面分享链接">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">分享</span>
+        </button>
+        <button id="btn-open-settings" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 border border-slate-200/90 bg-white transition">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-600"></i>
+          <span>设置与管理</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Information Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- Clean Inline Status Bar + Search -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button type="button" data-status-pill="all" class="status-pill px-2.5 py-1 rounded-full font-semibold bg-slate-900 text-white transition">
+          全部 <span id="cnt-all" class="font-mono-num opacity-80 ml-0.5">0</span>
+        </button>
+        <button type="button" data-status-pill="registering" class="status-pill px-2.5 py-1 rounded-full font-medium text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          报名中 <span id="cnt-registering" class="font-mono-num text-slate-400">0</span>
+        </button>
+        <button type="button" data-status-pill="ongoing" class="status-pill px-2.5 py-1 rounded-full font-medium text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          进行中 <span id="cnt-ongoing" class="font-mono-num text-slate-400">0</span>
+        </button>
+        <button type="button" data-status-pill="upcoming" class="status-pill px-2.5 py-1 rounded-full font-medium text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+          即将开赛 <span id="cnt-upcoming" class="font-mono-num text-slate-400">0</span>
+        </button>
+        <button type="button" data-status-pill="bookmarked" class="status-pill px-2.5 py-1 rounded-full font-medium text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1">
+          <i data-lucide="star" class="w-3 h-3 text-amber-500"></i>
+          已收藏 <span id="cnt-bookmarked" class="font-mono-num text-slate-400">0</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1 md:w-56">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="search-input" type="text" placeholder="搜索竞赛名称、等级..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-slate-400 transition" />
+        </div>
+        <select id="filter-level" aria-label="按等级筛选" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-slate-400">
+          <option value="all">全部等级</option>
+          <option value="A1">A1 级</option>
+          <option value="A2">A2 级</option>
+          <option value="B">B 级</option>
+          <option value="C">C 级</option>
+          <option value="D">D 级</option>
+          <option value="INTL">国际/专项</option>
+        </select>
+        <select id="filter-category" aria-label="按学科筛选" class="hidden sm:block px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-slate-400">
+          <option value="all">全部学科</option>
+          <option value="cs">编程算法</option>
+          <option value="math">数学建模</option>
+          <option value="ai_hw">AI / 电子</option>
+          <option value="innovation">创新创业</option>
+          <option value="design_lang">设计外语</option>
+          <option value="eng">工程理工</option>
+          <option value="intl_tech">国际开源</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Active Filter Hint (only visible when special setting active) -->
+    <div id="active-pref-bar" class="hidden flex items-center justify-between text-xs text-slate-500 px-1">
+      <span id="active-pref-text"></span>
+      <button type="button" id="btn-reset-filters" class="text-slate-700 underline underline-offset-2 hover:text-slate-900">重置筛选</button>
+    </div>
+
+    <!-- VIEW 1: Clean Dashboard Grid -->
+    <section id="view-dashboard" class="space-y-4">
+      <div id="contest-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="empty-state" class="hidden py-16 text-center space-y-2">
+        <p class="text-sm font-medium text-slate-600">当前条件下没有匹配的竞赛</p>
+        <button type="button" id="btn-empty-reset" class="text-xs font-semibold text-indigo-600 hover:underline">清除筛选条件</button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Clean Timeline -->
+    <section id="view-timeline" class="hidden">
+      <div id="timeline-container" class="space-y-6"></div>
+    </section>
+
+    <!-- VIEW 3: Clean Full HEBUT Catalog (162 items) -->
+    <section id="view-catalog" class="hidden space-y-3">
+      <div class="flex items-center justify-between text-xs text-slate-500">
+        <span>《河北工业大学大学生竞赛指导目录》（河北工大〔2024〕79号）</span>
+        <span id="catalog-filtered-count" class="font-mono-num"></span>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200/80 text-xs font-medium text-slate-500 bg-slate-50/60">
+                <th class="py-2.5 px-4 w-24">等级</th>
+                <th class="py-2.5 px-3">竞赛名称</th>
+                <th class="py-2.5 px-3 w-48">赏金 / 奖项激励</th>
+                <th class="py-2.5 px-3 w-28">状态</th>
+                <th class="py-2.5 px-4 w-36 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 text-xs text-slate-400 flex flex-wrap justify-between gap-2">
+    <span>数据依据：各赛事官网公开通知及《河北工业大学大学生竞赛指导目录》</span>
+    <span>时间节点以各竞赛官网最新公告为准</span>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- SETTINGS & MANAGEMENT SLIDE-OVER DRAWER (Completely separated)        -->
+  <!-- ===================================================================== -->
+  <div id="settings-drawer-backdrop" class="fixed inset-0 z-50 hidden bg-slate-900/35 backdrop-blur-[1px] justify-end">
+    <aside class="w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="px-5 h-14 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-700"></i>
+          <h2 class="text-sm font-bold text-slate-900">设置与管理</h2>
+        </div>
+        <button type="button" id="btn-close-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Settings Drawer Sub-tabs -->
+      <div class="px-5 pt-3 border-b border-slate-100 flex gap-4 text-xs shrink-0">
+        <button type="button" data-settings-tab="prefs" class="settings-tab pb-2.5 font-semibold text-slate-900 border-b-2 border-slate-900">显示与同步</button>
+        <button type="button" data-settings-tab="add" class="settings-tab pb-2.5 font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent">添加自定义竞赛</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-6">
+        <!-- Tab 1: Preferences & Sync -->
+        <div id="settings-panel-prefs" class="space-y-6">
+          <div class="space-y-2.5">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">时区与排序</h3>
+            <div class="space-y-3 text-sm">
+              <div class="flex items-center justify-between gap-3">
+                <label for="tz-select" class="text-slate-700 text-xs font-medium">显示时区</label>
+                <select id="tz-select" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800">
+                  <option value="Asia/Shanghai">北京时间 (UTC+8)</option>
+                  <option value="Europe/Helsinki">芬兰时间 (EET/EEST)</option>
+                  <option value="local">浏览器本地时区</option>
+                  <option value="UTC">UTC 标准时间</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <label for="sort-select" class="text-slate-700 text-xs font-medium">看板排序方式</label>
+                <select id="sort-select" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800">
+                  <option value="urgency">按最近节点优先</option>
+                  <option value="level">按河北工大分级</option>
+                  <option value="prize">按赏金/含金量优先</option>
+                  <option value="name">按名称排序</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-100 pt-5 space-y-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">筛选偏好</h3>
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-medium text-slate-800">隐藏研究生赛（本科不可报）</div>
+                <div class="text-[11px] text-slate-400">在全量目录中过滤 14 项中国研究生系列赛事</div>
+              </div>
+              <input type="checkbox" id="toggle-hide-grad" checked class="w-4 h-4 rounded text-slate-900 focus:ring-slate-500" />
+            </label>
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-medium text-slate-800">仅看含现金赏金赛事</div>
+                <div class="text-[11px] text-slate-400">聚焦提供明确现金奖金或津贴的赛事</div>
+              </div>
+              <input type="checkbox" id="toggle-cash-only" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500" />
+            </label>
+          </div>
+
+          <div class="border-t border-slate-100 pt-5 space-y-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">实时外部数据</h3>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-800">Codeforces 国际算法赛</span>
+                <button id="btn-sync-cf" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+                  <i data-lucide="refresh-cw" id="sync-cf-icon" class="w-3 h-3"></i>
+                  <span id="sync-cf-text">立即同步</span>
+                </button>
+              </div>
+              <p id="sync-status-msg" class="text-[11px] text-slate-500 leading-relaxed">
+                点击同步可从 Codeforces 公共 API 拉取近期未开赛/进行中的国际算法周赛。
+              </p>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-100 pt-5 space-y-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">数据备份</h3>
+            <button type="button" id="btn-export-json" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>导出个人收藏、Checklist 与自定义节点 (JSON)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Add Custom Contest Form -->
+        <div id="settings-panel-add" class="hidden">
+          <form id="add-contest-form" class="space-y-3.5 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">竞赛名称 *</label>
+              <input id="add-name" required type="text" placeholder="例如：2027 挑战杯校赛答辩" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">等级标注</label>
+                <select id="add-level" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white">
+                  <option value="A1">A1 级</option>
+                  <option value="A2">A2 级</option>
+                  <option value="B">B 级</option>
+                  <option value="C" selected>C 级</option>
+                  <option value="D">D 级</option>
+                  <option value="INTL">国际/专项</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">学科分类</label>
+                <select id="add-category" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white">
+                  <option value="cs">编程算法</option>
+                  <option value="math">数学建模</option>
+                  <option value="ai_hw">AI / 电子</option>
+                  <option value="innovation">创新创业</option>
+                  <option value="design_lang">设计外语</option>
+                  <option value="eng">工程理工</option>
+                  <option value="intl_tech">国际开源</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">报名截止时间</label>
+                <input id="add-reg-end" type="datetime-local" class="w-full px-2.5 py-2 rounded-lg border border-slate-200" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">比赛开始时间</label>
+                <input id="add-contest-start" type="datetime-local" class="w-full px-2.5 py-2 rounded-lg border border-slate-200" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">官网或通知链接 *</label>
+              <input id="add-url" required type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">赏金 / 奖项激励（可选）</label>
+              <input id="add-prize" type="text" placeholder="例如：一等奖 ¥5,000 + 保研加分" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">备注说明</label>
+              <textarea id="add-notes" rows="2" placeholder="如：最多3人组队，需提交PDF论文" class="w-full px-3 py-2 rounded-lg border border-slate-200"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 transition">
+              保存并加入实时倒计时
+            </button>
+          </form>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ITEM DETAIL MODAL (Separated Info Tab vs Edit Settings Tab)           -->
+  <!-- ===================================================================== -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-[1px] p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div id="modal-header-content" class="space-y-1"></div>
+        <button type="button" id="btn-close-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Modal Info vs Edit Tabs -->
+      <div class="px-5 pt-2.5 border-b border-slate-100 flex gap-5 text-xs bg-slate-50/50">
+        <button type="button" data-modal-tab="info" class="modal-tab pb-2 font-semibold text-slate-900 border-b-2 border-slate-900">赛事信息与备赛清单</button>
+        <button type="button" data-modal-tab="edit" class="modal-tab pb-2 font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent">时间与赏金设置</button>
+      </div>
+
+      <div id="modal-body-content" class="p-5 overflow-y-auto flex-1"></div>
+
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+        <div id="modal-footer-left" class="flex items-center gap-2"></div>
+        <button type="button" id="btn-close-detail-bottom" class="px-3.5 py-1.5 rounded-lg bg-slate-200/80 text-slate-700 text-xs font-semibold hover:bg-slate-300/80 transition">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED FEATURED COMPETITIONS (2026-2027)
+    // =========================================================================
+    const FEATURED_CONTESTS = [
+      {
+        id: 'mcm-icm-2027',
+        name: '美国大学生数学建模竞赛（MCM/ICM 2027）',
+        shortName: '美赛 MCM/ICM',
+        hebutLevel: 'D',
+        category: 'math',
+        region: 'intl',
+        regStart: '2026-10-01T00:00:00Z',
+        regEnd: '2027-01-28T15:00:00-05:00',
+        contestStart: '2027-01-28T17:00:00-05:00',
+        contestEnd: '2027-02-01T20:00:00-05:00',
+        url: 'https://mcmicm.org.cn/ssbm',
+        urlLabel: '报名官网',
+        extraUrl: 'https://mcmicm.org.cn/sszn',
+        extraUrlLabel: '2027 参赛指南',
+        scheduleText: '报名截止 2027-01-29 04:00 (北京) · 比赛 01-29 至 02-02 · 成绩 05-08',
+        notes: '1–3人同校本科生组队，注册费 $100/队；英文 PDF 论文不超过 25 页，论文提交截止美东 2027-02-01 21:00。',
+        milestones: [
+          { label: '报名截止', date: '2027-01-28T15:00:00-05:00', type: 'reg' },
+          { label: '开赛放题', date: '2027-01-28T17:00:00-05:00', type: 'contest' },
+          { label: '论文提交截止', date: '2027-02-01T21:00:00-05:00', type: 'contest' },
+          { label: '成绩公布', date: '2027-05-08T12:00:00-04:00', type: 'final' }
+        ]
+      },
+      {
+        id: 'ai-workbuddy-2026',
+        name: '全国大学生人工智能应用实践大赛 · 腾讯WorkBuddy创作挑战赛',
+        shortName: 'AI 应用实践大赛',
+        hebutLevel: 'INTL',
+        category: 'ai_hw',
+        region: 'cn',
+        regStart: '2026-11-29T00:00:00+08:00',
+        regEnd: '2026-12-27T23:59:59+08:00',
+        contestStart: '2026-11-30T00:00:00+08:00',
+        contestEnd: '2026-12-27T23:59:59+08:00',
+        url: 'https://m.saikr.com/vs',
+        urlLabel: '赛氪入口',
+        scheduleText: '报名与作品提交均截止于 2026-12-27',
+        notes: '人工智能应用实践专项赛，当前处于最后冲刺窗口，报名与提交同步截止。',
+        milestones: [{ label: '报名与比赛截止', date: '2026-12-27T23:59:59+08:00', type: 'reg' }]
+      },
+      {
+        id: 'mathweekly-2027',
+        name: '第五届“数学周报”全国大学生数学建模大赛',
+        shortName: '数学周报数模赛',
+        hebutLevel: 'INTL',
+        category: 'math',
+        region: 'cn',
+        regStart: '2026-11-27T00:00:00+08:00',
+        regEnd: '2027-01-10T23:59:59+08:00',
+        contestStart: '2027-01-10T00:00:00+08:00',
+        contestEnd: '2027-01-14T23:59:59+08:00',
+        url: 'https://m.saikr.com/vs',
+        urlLabel: '赛氪入口',
+        scheduleText: '报名截止 2027-01-10 · 比赛 2027-01-10 至 01-14',
+        notes: '美赛前热身练兵赛，时间正好在 2027 MCM/ICM 开赛前两周。',
+        milestones: [
+          { label: '报名截止', date: '2027-01-10T23:59:59+08:00', type: 'reg' },
+          { label: '正式比赛', date: '2027-01-10T00:00:00+08:00', type: 'contest' }
+        ]
+      },
+      {
+        id: 'huawei-ict-2027',
+        name: '第十一届华为 ICT 大赛（2026–2027）',
+        shortName: '华为 ICT 大赛',
+        hebutLevel: 'C',
+        category: 'ai_hw',
+        region: 'cn',
+        regStart: '2026-08-31T00:00:00+08:00',
+        regEnd: '2026-11-30T23:59:59+08:00',
+        contestStart: '2026-12-01T00:00:00+08:00',
+        contestEnd: '2026-12-31T23:59:59+08:00',
+        finalDate: '2027-03-15T09:00:00+08:00',
+        url: 'https://e.huawei.com/cn/talent/#/ict/innovation-details',
+        urlLabel: '华为官网',
+        scheduleText: '省赛/初赛 2026-12 进行中 · 中国总决赛 2027-03 至 04 · 全球总决赛 05',
+        notes: '含实践赛、创新赛、编程赛、挑战赛与昇腾AI算子赛；3名学生+1名同校导师组队。',
+        milestones: [
+          { label: '初赛/省赛阶段', date: '2026-12-15T09:00:00+08:00', type: 'contest' },
+          { label: '挑战赛初赛', date: '2027-02-15T09:00:00+08:00', type: 'contest' },
+          { label: '中国总决赛', date: '2027-03-15T09:00:00+08:00', type: 'final' },
+          { label: '全球总决赛', date: '2027-05-15T09:00:00+08:00', type: 'final' }
+        ]
+      },
+      {
+        id: 'lanqiao-18-2027',
+        name: '第十八届蓝桥杯全国软件和信息技术专业人才大赛',
+        shortName: '蓝桥杯（第18届）',
+        hebutLevel: 'C',
+        category: 'cs',
+        region: 'cn',
+        regStart: '2026-10-08T10:00:00+08:00',
+        regEnd: '2026-12-18T14:00:00+08:00',
+        contestStart: '2027-04-10T09:00:00+08:00',
+        contestEnd: '2027-04-10T13:00:00+08:00',
+        finalDate: '2027-06-12T09:00:00+08:00',
+        url: 'https://dasai.lanqiao.cn/notices/3004/',
+        urlLabel: '官网通知',
+        scheduleText: '软件赛省赛 2027-04-10 · AI/网安/鸿蒙省赛 04-24 · 全国总决赛 06-12',
+        notes: '报名已于 2026-12-18 截止；C/C++/Java/Python/Web 省赛 4月10日 9:00–13:00，赛前1周打印准考证。',
+        milestones: [
+          { label: '软件赛省赛', date: '2027-04-10T09:00:00+08:00', type: 'contest' },
+          { label: '电子赛省赛', date: '2027-04-11T09:00:00+08:00', type: 'contest' },
+          { label: 'AI/鸿蒙/网安省赛', date: '2027-04-24T09:00:00+08:00', type: 'contest' },
+          { label: '全国总决赛', date: '2027-06-12T09:00:00+08:00', type: 'final' }
+        ]
+      },
+      {
+        id: 'tiaozhanbei-20-2027',
+        name: '“挑战杯”全国大学生课外学术科技作品竞赛（第20届大挑）',
+        shortName: '挑战杯 · 大挑',
+        hebutLevel: 'A1',
+        category: 'innovation',
+        region: 'cn',
+        contestStart: '2027-03-01T09:00:00+08:00',
+        contestEnd: '2027-06-30T18:00:00+08:00',
+        finalDate: '2027-10-15T09:00:00+08:00',
+        url: 'https://www.tiaozhanbei.net',
+        urlLabel: '挑战杯官网',
+        scheduleText: '2027 奇数年大挑 · 校赛约 03 月 · 省赛 04–06 月 · 国赛 06–11 月',
+        notes: '河北工大 A1 顶级赛事，各高校已陆续启动 2027 校内选拔与项目孵化，含主体赛与“揭榜挂帅”专项赛。',
+        milestones: [
+          { label: '校赛选拔启动（预计）', date: '2027-03-01T09:00:00+08:00', type: 'reg' },
+          { label: '省级复赛推报', date: '2027-05-01T09:00:00+08:00', type: 'contest' },
+          { label: '全国终审决赛', date: '2027-10-15T09:00:00+08:00', type: 'final' }
+        ]
+      },
+      {
+        id: 'gsoc-2027',
+        name: 'Google Summer of Code 2027（全球开源暑期计划）',
+        shortName: 'GSoC 2027',
+        hebutLevel: 'INTL',
+        category: 'intl_tech',
+        region: 'intl',
+        regStart: '2027-03-15T18:00:00Z',
+        regEnd: '2027-03-30T18:00:00Z',
+        contestStart: '2027-05-24T18:00:00Z',
+        contestEnd: '2027-08-23T18:00:00Z',
+        url: 'https://summerofcode.withgoogle.com/programs/2027',
+        urlLabel: 'GSoC 官网',
+        extraUrl: 'https://developers.google.com/open-source/gsoc/timeline',
+        extraUrlLabel: '官方完整时间线',
+        scheduleText: '组织公布 2027-02-18 · 贡献者申请 03-15 至 03-30 (UTC) · 编码期 05-24 起',
+        notes: '面向全球高校学生与开源新手的 12–22 周带薪开源开发项目，2月18日组织名单公布后建议尽早联系社区导师。',
+        milestones: [
+          { label: '入选开源组织公布', date: '2027-02-18T18:00:00Z', type: 'reg' },
+          { label: '学生提案申请开放', date: '2027-03-15T18:00:00Z', type: 'reg' },
+          { label: '学生提案截止', date: '2027-03-30T18:00:00Z', type: 'reg' },
+          { label: '入选名单公布', date: '2027-04-29T18:00:00Z', type: 'final' }
+        ]
+      },
+      {
+        id: 'smartcar-22-2027',
+        name: '第二十二届全国大学生智能汽车竞赛（2027）',
+        shortName: '全国智能车竞赛',
+        hebutLevel: 'B',
+        category: 'ai_hw',
+        region: 'cn',
+        regStart: '2026-11-19T00:00:00+08:00',
+        regEnd: '2027-06-01T23:59:59+08:00',
+        contestStart: '2027-06-15T23:59:59+08:00',
+        url: 'https://blog.csdn.net/zhuoqingjoking97298/article/details/171039247',
+        urlLabel: '报名说明',
+        scheduleText: '预报名开放至 2027-06-01 · 最终报名截止 2027-06-15',
+        notes: '河北工大 B 级赛事，分预报名与最终报名两阶段，适合自动化、计算机与电子类同学组队。',
+        milestones: [
+          { label: '预报名截止', date: '2027-06-01T23:59:59+08:00', type: 'reg' },
+          { label: '最终报名截止', date: '2027-06-15T23:59:59+08:00', type: 'reg' }
+        ]
+      },
+      {
+        id: 'sun-ada-19-2027',
+        name: '第19届全国大学生广告艺术大赛（大广赛 2027）',
+        shortName: '大广赛',
+        hebutLevel: 'B',
+        category: 'design_lang',
+        region: 'cn',
+        regStart: '2027-02-26T00:00:00+08:00',
+        regEnd: '2027-03-30T22:00:00+08:00',
+        contestStart: '2027-05-25T00:00:00+08:00',
+        contestEnd: '2027-07-10T22:00:00+08:00',
+        url: 'https://www.sun-ada.net/news/3383.html',
+        urlLabel: '大广赛官网',
+        scheduleText: '营销创客直播单元 2027-02-26 至 03-30 · 微短剧决赛提交 05-25 至 07-10',
+        notes: '河北工大 B 级艺术设计类龙头赛事，覆盖平面、视频、交互、营销创客等多赛道。',
+        milestones: [
+          { label: '营销创客直播截止', date: '2027-03-30T22:00:00+08:00', type: 'reg' },
+          { label: '微短剧实战决赛提交', date: '2027-07-10T22:00:00+08:00', type: 'final' }
+        ]
+      },
+      {
+        id: 'neccs-2027',
+        name: '2027 全国大学生英语竞赛（NECCS）',
+        shortName: '大英赛 NECCS',
+        hebutLevel: 'D',
+        category: 'design_lang',
+        region: 'cn',
+        contestStart: '2027-04-18T09:00:00+08:00',
+        contestEnd: '2027-04-18T11:00:00+08:00',
+        url: 'https://neccs.saikr.com/',
+        urlLabel: '报名平台',
+        scheduleText: '2027 全国统一初赛 2027-04-18 09:00–11:00',
+        notes: '全国规模最大的高校英语综合能力竞赛，分 A/B/C/D 四个类别（非英语专业本科报 C 类）。',
+        milestones: [{ label: '全国统一初赛', date: '2027-04-18T09:00:00+08:00', type: 'contest' }]
+      },
+      {
+        id: 'cmc-18-2027',
+        name: '第十八届全国大学生数学竞赛（CMC）',
+        shortName: '全国大学生数学竞赛',
+        hebutLevel: 'B',
+        category: 'math',
+        region: 'cn',
+        contestStart: '2027-04-15T09:00:00+08:00',
+        url: 'https://www.cmathc.org.cn/',
+        urlLabel: '竞赛官网',
+        scheduleText: '初赛已于 2026-11-14 举行 · 决赛预计 2027-04 于大连理工大学举行',
+        notes: '河北工大 B 级基础学科顶级竞赛，决赛具体日期将于 2027 年 1 月由官网正式发布。',
+        milestones: [{ label: '全国决赛（预计）', date: '2027-04-15T09:00:00+08:00', type: 'final' }]
+      },
+      {
+        id: 'junction-2027',
+        name: 'Junction 2027（欧洲顶级黑客松 · 芬兰）',
+        shortName: 'Junction 2027',
+        hebutLevel: 'INTL',
+        category: 'intl_tech',
+        region: 'intl',
+        manualStatus: 'registering',
+        url: 'https://www.hackjunction.com/',
+        urlLabel: '官网预注册',
+        scheduleText: '2027 届预注册已开放（上届 2026-11-13 至 15 在芬兰埃斯波举行）',
+        notes: '欧洲最具影响力的 48 小时线下黑客松，汇聚 130+ 国家开发者与 200+ 科技企业真实命题。',
+        milestones: []
+      },
+      {
+        id: 'imagine-cup-2027',
+        name: 'Microsoft Imagine Cup 2027（微软创新杯）',
+        shortName: '微软创新杯 2027',
+        hebutLevel: 'INTL',
+        category: 'innovation',
+        region: 'intl',
+        manualStatus: 'registering',
+        url: 'https://imaginecup.microsoft.com/',
+        urlLabel: '微软官网',
+        scheduleText: '2027 赛季开放注册中 · 最多 4 人组队',
+        notes: '注册即可解锁最高 $5,000 Azure 云额度；Top Student Startup 奖金 $25,000 现金 + $250,000 创业云额度。',
+        milestones: []
+      },
+      {
+        id: 'icpc-51-2027',
+        name: '国际大学生程序设计竞赛（ICPC 第51届全球总决赛）',
+        shortName: 'ACM/ICPC',
+        hebutLevel: 'A2',
+        category: 'cs',
+        region: 'intl',
+        contestStart: '2027-09-01T09:00:00Z',
+        url: 'https://icpc.global/regionals/finder/World-Finals-2027',
+        urlLabel: 'ICPC 官网',
+        scheduleText: '第51届全球总决赛预计于 2027 年 9 月举行 · 区域赛跨学年进行',
+        notes: '河北工大 A2 级计算机算法竞赛天花板，3人1机5小时高强度算法对决。',
+        milestones: [{ label: '第51届全球总决赛（预计）', date: '2027-09-01T09:00:00Z', type: 'final' }]
+      },
+      {
+        id: 'jsjds-2027',
+        name: '中国大学生计算机设计大赛（2027）',
+        shortName: '计算机设计大赛',
+        hebutLevel: 'B',
+        category: 'cs',
+        region: 'cn',
+        manualStatus: 'upcoming',
+        url: 'https://www.jsjds.com.cn/',
+        urlLabel: '大赛官网',
+        scheduleText: '2027 大数据主题赛题已于 2026-12-16 发布 · 惯例 8 月国赛决赛',
+        notes: '河北工大 B 级赛事，涵盖软件应用开发、微课、人工智能、大数据、物联网与数媒创作。',
+        milestones: []
+      },
+      {
+        id: 'nuedc-2027',
+        name: '全国大学生电子设计竞赛（2027 单数年国赛）',
+        shortName: '全国电赛 NUEDC',
+        hebutLevel: 'A2',
+        category: 'ai_hw',
+        region: 'cn',
+        contestStart: '2027-08-01T08:00:00+08:00',
+        url: 'https://www.nuedc-training.com.cn/',
+        urlLabel: '电赛培训网',
+        scheduleText: '2027 单数年全国正式国赛（惯例 7月底–8月初四天三夜）',
+        notes: '河北工大 A2 级硬核工科赛事，单数年举行全国赛，双数年为省赛/TI杯专题赛。',
+        milestones: [{ label: '全国赛预计开赛', date: '2027-08-01T08:00:00+08:00', type: 'contest' }]
+      },
+      {
+        id: 'cicsic-2026',
+        name: '中国国际大学生创新大赛（原“互联网+”）',
+        shortName: '中国国际创新大赛',
+        hebutLevel: 'A1',
+        category: 'innovation',
+        region: 'cn',
+        regStart: '2026-08-20T00:00:00+08:00',
+        regEnd: '2026-09-15T23:59:59+08:00',
+        contestStart: '2026-09-26T00:00:00+08:00',
+        contestEnd: '2026-11-30T23:59:59+08:00',
+        url: 'https://www.pilcchina.org/',
+        urlLabel: '国际官网',
+        scheduleText: '2026 届国际项目已于 11 月完赛 · 2027 届筹备期',
+        notes: '河北工大 A1 级第一顺位赛事，海外高校/国际赛道项目支持中英文材料与线上路演。',
+        milestones: []
+      },
+      {
+        id: 'cumcm-2026',
+        name: '全国大学生数学建模竞赛（高教社杯 CUMCM）',
+        shortName: '国赛数模 CUMCM',
+        hebutLevel: 'A2',
+        category: 'math',
+        region: 'cn',
+        contestStart: '2026-09-10T18:00:00+08:00',
+        contestEnd: '2026-09-13T20:00:00+08:00',
+        url: 'https://www.mcm.edu.cn/',
+        urlLabel: '数模官网',
+        scheduleText: '2026 届已于 9 月完赛 · 下届惯例 2027 年 9 月中旬开赛',
+        notes: '河北工大 A2 级第一顺位赛事，中国工业与应用数学学会主办，每年 9 月举行。',
+        milestones: []
+      },
+      {
+        id: 'ccf-csp-rolling',
+        name: 'CCF CSP 计算机软件能力认证',
+        shortName: 'CCF CSP 认证',
+        hebutLevel: 'INTL',
+        category: 'cs',
+        region: 'cn',
+        manualStatus: 'rolling',
+        url: 'https://www.cspro.org/',
+        urlLabel: 'CSP 官网',
+        scheduleText: '每年多次滚动认证 · 上机 4 小时 5 题满分 500 分',
+        notes: '国内顶尖高校计算机保研/考研机试与互联网名企广泛认可的算法编程能力认证。',
+        milestones: []
+      },
+      {
+        id: 'jieneng-2027',
+        name: '全国大学生节能减排社会实践与科技竞赛',
+        shortName: '节能减排大赛',
+        hebutLevel: 'A2',
+        category: 'eng',
+        region: 'cn',
+        contestStart: '2027-04-15T09:00:00+08:00',
+        finalDate: '2027-08-15T09:00:00+08:00',
+        url: 'https://www.jienengjianpai.org/',
+        urlLabel: '竞赛官网',
+        scheduleText: '章程规定原则上每年 4 月申报 · 8 月举行全国决赛',
+        notes: '河北工大 A2 级赛事，每队不超过 7 人，鼓励多学科交叉参与科技作品或社会实践调研。',
+        milestones: [
+          { label: '作品申报（章程惯例）', date: '2027-04-15T09:00:00+08:00', type: 'reg' },
+          { label: '全国决赛（章程惯例）', date: '2027-08-15T09:00:00+08:00', type: 'final' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. VERIFIED TIER & PRIZE METADATA
+    // =========================================================================
+    const REWARD_INFO = {
+      'mcm-icm-2027': {
+        tierLabel: '国际顶级 · 河北工大 D 级',
+        prizeSummary: '$10,000 COMAP 奖学金（前6队）',
+        prizeDetail: '全球前 6 支顶尖队伍获 $10,000 USD（$9,000 队员平分，单人最高 $3,000 + $1,000 授予学校）；设 O/F/M/H/S 奖。',
+        hasCashPrize: true,
+        prizeRank: 95
+      },
+      'gsoc-2027': {
+        tierLabel: '国际顶级开源项目',
+        prizeSummary: '$1,500–$6,600 USD 津贴',
+        prizeDetail: 'Google 官方按项目规模与所在国 PPP 发放津贴：中型项目 $1,500–$3,300 USD，大型项目最高 $6,600 USD（中期 45% + 结项 55%）。',
+        hasCashPrize: true,
+        prizeRank: 92
+      },
+      'imagine-cup-2027': {
+        tierLabel: '国际顶级创新创业赛',
+        prizeSummary: '$25,000 现金 + $250k 云额度',
+        prizeDetail: 'Top Student Startup 获 $25,000 USD 现金 + $250,000 Azure 创业云额度；注册参赛即可解锁最高 $5,000 Azure 额度。',
+        hasCashPrize: true,
+        prizeRank: 98
+      },
+      'junction-2027': {
+        tierLabel: '欧洲顶级黑客松',
+        prizeSummary: '总奖池超 €100,000 EUR',
+        prizeDetail: '2026 届总奖池超 €100,000 EUR（历届总冠军主奖 €20,000 EUR + 企业命题现金/硬件赏金与大厂直通面试）。',
+        hasCashPrize: true,
+        prizeRank: 99
+      },
+      'tiaozhanbei-20-2027': {
+        tierLabel: '国家级顶级 · 河北工大 A1 级',
+        prizeSummary: '特/一/二/三等奖 · A1 顶级校奖',
+        prizeDetail: '共青团中央/教育部等联合主办，设特等奖、一二三等奖；按高校 A1 最高档执行专项奖金与综合测评/推免认定。',
+        hasCashPrize: false,
+        prizeRank: 96
+      },
+      'cicsic-2026': {
+        tierLabel: '国家级顶级 · 河北工大 A1 级',
+        prizeSummary: '国赛金/银/铜奖 · A1 顶级校奖',
+        prizeDetail: '教育部主办，设金/银/铜奖；高校普遍给予最高档校级奖金及项目投融资孵化对接。',
+        hasCashPrize: false,
+        prizeRank: 96
+      },
+      'icpc-51-2027': {
+        tierLabel: '国际算法天花板 · 河北工大 A2 级',
+        prizeSummary: '全球金/银/铜牌 · 顶级大厂直通',
+        prizeDetail: '国际大学生程序设计最高荣誉，设冠亚季军及金银铜牌，各大科技企业赞助丰厚实物/现金奖及校级 A2 奖励。',
+        hasCashPrize: true,
+        prizeRank: 94
+      },
+      'cumcm-2026': {
+        tierLabel: '国家级核心 · 河北工大 A2 级',
+        prizeSummary: '高教社杯 / 国赛一二等奖 · A2 校奖',
+        prizeDetail: '设全国一等奖、二等奖及最高奖“高教社杯”，获奖团队享受高校 A2 级竞赛奖金、创新学分与保研加分。',
+        hasCashPrize: false,
+        prizeRank: 85
+      },
+      'nuedc-2027': {
+        tierLabel: '国家级核心 · 河北工大 A2 级',
+        prizeSummary: '瑞萨杯/TI杯 / 国赛一二等奖 · A2 校奖',
+        prizeDetail: '单数年全国正式国赛设最高奖与国赛一二等奖，享高校 A2 级重点奖励与硬科技企业直招青睐。',
+        hasCashPrize: false,
+        prizeRank: 85
+      },
+      'jieneng-2027': {
+        tierLabel: '国家级核心 · 河北工大 A2 级',
+        prizeSummary: '特/一/二/三等奖 · A2 校奖',
+        prizeDetail: '教育部高教司指导，设特等奖、一二三等奖及单项奖，按高校 A2 级标准认定奖励与学分。',
+        hasCashPrize: false,
+        prizeRank: 82
+      },
+      'huawei-ict-2027': {
+        tierLabel: '国家级主流 · 河北工大 C 级',
+        prizeSummary: '全球总决赛奖金池 + 华为认证',
+        prizeDetail: '设中国赛及全球总决赛特/一/二/三等奖，全球总决赛设高额奖金池、华为官方证书及生态伙伴就业推荐。',
+        hasCashPrize: true,
+        prizeRank: 80
+      },
+      'lanqiao-18-2027': {
+        tierLabel: '国家级主流 · 河北工大 C 级',
+        prizeSummary: '国赛一/二/三等奖（省一前10%晋级）',
+        prizeDetail: '工信部人才交流中心颁发证书，省赛一等奖（前10%）直通全国总决赛，国赛设一等奖（≤5%）、二/三等奖及校级 C 级奖励。',
+        hasCashPrize: false,
+        prizeRank: 72
+      },
+      'smartcar-22-2027': {
+        tierLabel: '国家级重点 · 河北工大 B 级',
+        prizeSummary: '全国一/二/三等奖 · B 级校奖',
+        prizeDetail: '按河北工大 B 级赛事认定，设分赛区奖与全国总决赛一二三等奖。',
+        hasCashPrize: false,
+        prizeRank: 78
+      },
+      'sun-ada-19-2027': {
+        tierLabel: '国家级重点 · 河北工大 B 级',
+        prizeSummary: '全国一/二/三等奖 + 企业命题奖金',
+        prizeDetail: '按河北工大 B 级赛事认定，除国家级等级奖外，部分企业命题与营销创客单元另设企业专项奖金。',
+        hasCashPrize: true,
+        prizeRank: 76
+      },
+      'cmc-18-2027': {
+        tierLabel: '国家级重点 · 河北工大 B 级',
+        prizeSummary: '全国决赛一/二/三等奖 · B 级校奖',
+        prizeDetail: '中国数学会主办，按河北工大 B 级赛事认定，全国决赛获奖含金量高。',
+        hasCashPrize: false,
+        prizeRank: 78
+      },
+      'jsjds-2027': {
+        tierLabel: '国家级重点 · 河北工大 B 级',
+        prizeSummary: '全国一/二/三等奖 · B 级校奖',
+        prizeDetail: '按河北工大 B 级赛事认定，设省级选拔奖与全国决赛一/二/三等奖。',
+        hasCashPrize: false,
+        prizeRank: 77
+      },
+      'neccs-2027': {
+        tierLabel: '全国学科赛 · 河北工大 D 级',
+        prizeSummary: '全国特/一/二/三等奖（获奖率约8%）',
+        prizeDetail: '按河北工大 D 级赛事认定，特等奖与一等奖需通过省级决赛产生。',
+        hasCashPrize: false,
+        prizeRank: 65
+      },
+      'ccf-csp-rolling': {
+        tierLabel: '权威专业能力认证',
+        prizeSummary: '满分 500 分 · 名企内推/保研机试认可',
+        prizeDetail: 'CCF 官方电子成绩单，高分获多所顶尖高校保研机试免试及华为/腾讯/阿里等签约企业推荐。',
+        hasCashPrize: false,
+        prizeRank: 74
+      },
+      'ai-workbuddy-2026': {
+        tierLabel: '全国专项挑战赛',
+        prizeSummary: '专项荣誉证书 + 企业创作激励',
+        prizeDetail: '详见赛氪官方活动页发布的赛道奖品与等级证书细则。',
+        hasCashPrize: false,
+        prizeRank: 60
+      },
+      'mathweekly-2027': {
+        tierLabel: '全国性学科热身赛',
+        prizeSummary: '全国一/二/三等奖证书',
+        prizeDetail: '美赛前实战练兵，设一二三等奖电子与纸质证书。',
+        hasCashPrize: false,
+        prizeRank: 58
+      }
+    };
+
+    const LEVEL_DEFAULT_REWARD = {
+      A1: { tierLabel: '河北工大 A1 级（最高档）', prizeSummary: 'A1 最高档 · 校级顶级奖励与推免核心权重', prizeRank: 90 },
+      A2: { tierLabel: '河北工大 A2 级（核心档）', prizeSummary: 'A2 核心档 · 校级重点奖励与创新学分', prizeRank: 82 },
+      B:  { tierLabel: '河北工大 B 级（重点档）', prizeSummary: 'B 级重点 · 校级奖励与创新学分', prizeRank: 75 },
+      C:  { tierLabel: '河北工大 C 级（主流档）', prizeSummary: 'C 级主流 · 校级奖励与创新学分', prizeRank: 68 },
+      D:  { tierLabel: '河北工大 D 级（参照/区域）', prizeSummary: 'D 级参照 · 以学院认定细则为准', prizeRank: 55 },
+      INTL: { tierLabel: '国际拓展 / 专项赛', prizeSummary: '国际证书 / 现金或云资源激励', prizeRank: 70 }
+    };
+
+    // =========================================================================
+    // 3. COMPLETE HEBUT 2024 CATALOG (162 ITEMS)
+    // =========================================================================
+    const VERIFIED_URLS = {
+      '中国国际大学生创新大赛': { url: 'https://www.pilcchina.org/', featuredId: 'cicsic-2026' },
+      '“挑战杯”全国大学生课外学术科技作品竞赛': { url: 'https://www.tiaozhanbei.net', featuredId: 'tiaozhanbei-20-2027' },
+      '“挑战杯”中国大学生创业计划竞赛': { url: 'https://www.tiaozhanbei.net' },
+      '全国大学生数学建模竞赛': { url: 'https://www.mcm.edu.cn/', featuredId: 'cumcm-2026' },
+      '全国大学生电子设计竞赛': { url: 'https://www.nuedc-training.com.cn/', featuredId: 'nuedc-2027' },
+      '全国大学生节能减排社会实践与科技竞赛': { url: 'https://www.jienengjianpai.org/', featuredId: 'jieneng-2027' },
+      '中国大学生工程实践与创新能力大赛': { url: 'https://www.gcxl.edu.cn/' },
+      '国际大学生程序设计大赛（ACM/ICPC）': { url: 'https://icpc.global/regionals/finder/World-Finals-2027', featuredId: 'icpc-51-2027' },
+      '全国大学生智能汽车竞赛': { url: 'https://blog.csdn.net/zhuoqingjoking97298/article/details/171039247', featuredId: 'smartcar-22-2027' },
+      '中国大学生计算机设计大赛': { url: 'https://www.jsjds.com.cn/', featuredId: 'jsjds-2027' },
+      '全国大学生广告艺术大赛': { url: 'https://www.sun-ada.net/news/3383.html', featuredId: 'sun-ada-19-2027' },
+      '“外研社·国才杯”系列英语赛事（“理解当代中国”外语能力大赛、全国大学生英语辩论赛）': { url: 'https://stu-ucc.fltrp.com/uchallenge/signUp.html' },
+      '全国大学生数学竞赛': { url: 'https://www.cmathc.org.cn/', featuredId: 'cmc-18-2027' },
+      '全国大学生统计建模大赛': { url: 'http://tjjmds.ai-learning.net/' },
+      '全国大学生电子商务“创新、创意及创业”挑战赛': { url: 'https://www.3chuang.net/' },
+      '全国大学生物联网设计竞赛': { url: 'http://iot.sjtu.edu.cn' },
+      '中国高校计算机大赛（大数据挑战赛、团体程序设计天梯赛、移动应用创新赛、网络技术挑战赛、人工智能创意赛）': { url: 'http://www.c4best.cn/' },
+      '蓝桥杯全国软件和信息技术专业人才大赛': { url: 'https://dasai.lanqiao.cn/notices/3004/', featuredId: 'lanqiao-18-2027' },
+      '中国大学生服务外包创新创业大赛': { url: 'http://www.fwwb.org.cn/' },
+      '全国大学生信息安全竞赛': { url: 'http://www.ciscn.cn/announcement' },
+      '全国大学生嵌入式芯片与系统设计竞赛': { url: 'https://www.socchina.net/' },
+      '中国机器人及人工智能大赛': { url: 'https://www.caairobot.com/' },
+      '睿抗机器人开发者大赛（RAICOM）': { url: 'https://www.raicom.com.cn/' },
+      '华为 ICT 大赛': { url: 'https://e.huawei.com/cn/talent/#/ict/innovation-details', featuredId: 'huawei-ict-2027' },
+      '（国际）美国大学生数学建模竞赛（MCM/ICM）': { url: 'https://mcmicm.org.cn/ssbm', featuredId: 'mcm-icm-2027' },
+      '全国大学生英语竞赛': { url: 'https://neccs.saikr.com/', featuredId: 'neccs-2027' }
+    };
+
+    const HEBUT_RAW_CATALOG = {
+      A1: ['中国国际大学生创新大赛', '“挑战杯”全国大学生课外学术科技作品竞赛', '“挑战杯”中国大学生创业计划竞赛'],
+      A2: [
+        '全国大学生数学建模竞赛', '全国大学生电子设计竞赛', '全国大学生节能减排社会实践与科技竞赛',
+        '中国大学生工程实践与创新能力大赛', '全国大学生机械创新设计大赛', '全国大学生化工设计竞赛',
+        '全国大学生结构设计竞赛', '国际大学生程序设计大赛（ACM/ICPC）', '全国大学生光电设计竞赛',
+        '全国大学生工业设计大赛', '全国大学生金相技能大赛'
+      ],
+      B: [
+        '中国大学生方程式汽车大赛', '全国大学生生物医学工程创新设计竞赛', '全国大学生市场调查与分析大赛',
+        '“学创杯”全国大学生创业综合模拟大赛', '全国大学生智能汽车竞赛', '全国大学生物理实验竞赛',
+        'iCAN 国际创新创业大赛', '中国大学生计算机设计大赛', '全国周培源大学生力学竞赛',
+        '全国大学生广告艺术大赛', '全国大学生生命科学竞赛（CULSC）', '中国高校智能机器人创意大赛',
+        '全国高校商业精英挑战赛（品牌策划、会展、国际贸易、创新创业子赛）', '全国高校 BIM 毕业设计创新大赛',
+        '“大唐杯”全国大学生移动通信 5G 技术大赛', '全国大学生集成电路创新创业大赛', '两岸新锐设计竞赛·华灿奖',
+        '全国三维数字化创新设计大赛', '中美青年创客大赛', '全国大学生化学实验创新设计大赛',
+        '“外研社·国才杯”系列英语赛事（“理解当代中国”外语能力大赛、全国大学生英语辩论赛）',
+        '中华经典诵写讲大赛', '全国大学生数学竞赛', '全国大学生交通运输科技大赛',
+        '全国大学生先进成图技术与产品信息建模创新大赛', '全国大学生信息安全与对抗技术竞赛'
+      ],
+      C: [
+        '全国大学生化工实验大赛', '全国大学生统计建模大赛', '全国大学生电子商务“创新、创意及创业”挑战赛',
+        '中国好创意暨全国数字艺术设计大赛', '全国大学生物联网设计竞赛', '全国本科院校税收风险管控案例大赛',
+        '“科云杯”全国大学生财会职业能力大赛', '全国大学生机器人大赛（RoboMaster、RoboCon、RoboTac）',
+        '“西门子杯”中国智能制造挑战赛',
+        '中国高校计算机大赛（大数据挑战赛、团体程序设计天梯赛、移动应用创新赛、网络技术挑战赛、人工智能创意赛）',
+        '蓝桥杯全国软件和信息技术专业人才大赛', '中国大学生服务外包创新创业大赛', '全国大学生信息安全竞赛',
+        '全国大学生嵌入式芯片与系统设计竞赛', '米兰设计周-中国高校设计学科师生优秀作品展', '全国大学生软件创新大赛',
+        '未来设计师·全国高校数字艺术设计大赛', '大学生财务决策竞赛', '中国国际飞行器设计挑战赛',
+        '“中装杯”全国大学生环境设计大赛', '全国大学生计算机应用能力与信息素养大赛', '中国青年志愿服务项目大赛',
+        '中国机器人及人工智能大赛', '中国机器人大赛暨 RoboCup 机器人世界杯中国赛', '睿抗机器人开发者大赛（RAICOM）',
+        '全国大学生物流设计大赛', '华为 ICT 大赛', '全国数字建筑创新应用大赛', '“21 世纪杯”全国英语演讲比赛',
+        '“工行杯”全国大学生金融科技创新大赛', '“外教社杯”全国高校学生跨文化能力大赛',
+        '全国大学生测绘学科创新创业智能大赛', '全国大学生能源经济学术创意大赛', '全国大学生数字媒体科技作品及创意竞赛',
+        '全国企业竞争模拟大赛', '全国高等院校数智化企业经营沙盘大赛', '国际大学生智能农业装备创新大赛',
+        '中国大学生广告艺术节学院奖', '“外教社·词达人杯”全国大学生英语词汇能力大赛', '全国大学生软件测试大赛',
+        '全国大学生语言文字能力大赛', '全国大学生结构设计信息技术大赛', '全国高校企业价值创造实战竞赛',
+        '“求是杯”国际诗歌创作与翻译大赛', '“品茗杯”全国高校智能建造创新应用大赛', '“福斯特杯”全国大学生审计精英挑战赛',
+        '全国大学生职业规划大赛', '全国大学生焊接创新大赛', '中国 TRIZ 杯大学生创新方法大赛',
+        '全国高校大学生讲思政课公开课展示活动', '全国大中学生海洋知识竞赛'
+      ],
+      D: [
+        '全国大学生化学实验邀请赛', '“全国高等院校人工环境工程学科奖”专业基础竞赛', '全国高等学校大学生测绘技能大赛',
+        '全国大学生金融精英挑战赛', '（国际）美国大学生数学建模竞赛（MCM/ICM）', '全国大学生英语竞赛',
+        '全国学生规范汉字书写大赛', '全国大学生可持续建筑设计竞赛',
+        'WUPENCITY 城市设计学生作业国际竞赛 & 城市可持续调研报告国际竞赛', 'UIA 霍普杯国际大学生建筑设计竞赛',
+        '天津市大学生信息技术新工科工程实践创新技术竞赛', '中国建筑新人赛', '红点设计赛', '用外语讲好中国故事',
+        '高校电气电子工程创新大赛', '践行习近平新时代中国特色社会主义思想冀青工作调研大赛',
+        '河北省大学生“调研河北”社会调查活动', '“我眼中的新时代”——中国式现代化建设河北篇章大型青年学习调研行活动',
+        '全国大学生艺术展演', '全国大学生网络文化节和高校网络教育优秀作品推选展示活动', '全国高校模拟集体协商（谈判）大赛',
+        '天津市化学知识竞赛', '天津市普通高校大学数学竞赛', '天津市大学生物理竞赛',
+        '华北五省（市、自治区）大学生人文知识竞赛', '全国学生“学宪法 讲宪法”活动',
+        '河北省大中小学生“学宪法 讲宪法”大赛', '天津市“学宪法 讲宪法”大赛', '“天仲&律协杯”模拟仲裁庭大赛',
+        '中国大学生程序设计竞赛', '华北五省（市、自治区）大学生计算机应用大赛', '中国工业智能挑战赛',
+        '全国大学生高分子材料实验实践大赛', '天津市大学生高分子化学及物理知识竞赛', '全国大学生制药工程设计竞赛',
+        '中国大学生化工车竞赛（Chem-E-Car）', '全国安全科学与工程大学生实践与创新作品大赛',
+        '河北省大学生化学实验创新设计竞赛', '河北省大学生化工设计竞赛', '河北省海洋知识竞赛',
+        '全国大学生可再生能源优秀作品竞赛', '零碳未来创新大赛', '中国制冷空调行业大学生科技竞赛',
+        '京津冀大学生绿创大赛', '天加杯全国暖通空调学生科技竞赛', '全国大学生市政环境类创新实践能力大赛',
+        '一带一路建模仿真大赛', '全国大学生混凝土材料设计大赛', '国际华人交通者协会（IACIP）学术海报竞赛',
+        '国际交通基础设施智能仿真大赛（ICISTI）', '中国大学生动力电池创新竞赛', '立邦“未来之星”青年设计师大赛',
+        '全国高校模拟法庭竞赛', '“天开杯”创聚津门全国大学生智能科技创新创业挑战赛', '河北省大学生文化创意设计大赛',
+        '中关村百校联盟人才创客大赛', '河北省大学生力学竞赛',
+        '中国研究生智慧城市技术与创意设计大赛（研究生赛，本科不可报）',
+        '中国研究生未来飞行器创新大赛（研究生赛，本科不可报）',
+        '中国研究生数学建模竞赛（研究生赛，本科不可报）',
+        '中国研究生电子设计竞赛（研究生赛，本科不可报）',
+        '中国研究生创“芯”大赛（研究生赛，本科不可报）',
+        '中国研究生人工智能创新大赛（研究生赛，本科不可报）',
+        '中国研究生机器人创新设计大赛（研究生赛，本科不可报）',
+        '中国研究生能源装备创新设计大赛（研究生赛，本科不可报）',
+        '中国研究生网络安全创新大赛（研究生赛，本科不可报）',
+        '中国研究生“双碳”创新与创意大赛（研究生赛，本科不可报）',
+        '中国研究生金融科技创新大赛（研究生赛，本科不可报）',
+        '中国研究生“美丽中国”创新设计大赛（研究生赛，本科不可报）',
+        '中国研究生工程管理案例大赛（研究生赛，本科不可报）',
+        '中国研究生企业管理创新大赛（研究生赛，本科不可报）'
+      ]
+    };
+
+    function inferCategory(name) {
+      if (/程序设计|计算机|蓝桥杯|软件|信息安全|网络安全|服务外包|ACM|ICPC/.test(name)) return 'cs';
+      if (/数学|统计建模/.test(name)) return 'math';
+      if (/人工智能|机器人|电子|智能汽车|嵌入式|物联网|集成电路|5G|ICT|智能制造|工业智能|创“芯”/.test(name)) return 'ai_hw';
+      if (/创新|创业|挑战杯|三创|创客|商|企业|财务|财会|税收|审计|金融|物流|职业规划/.test(name)) return 'innovation';
+      if (/英语|外语|广告|设计|艺术|诗歌|汉字|诵写|语言|文化|人文|宪法|法庭|仲裁|思政/.test(name)) return 'design_lang';
+      return 'eng';
+    }
+
+    const HEBUT_CATALOG = (() => {
+      const list = [];
+      ['A1', 'A2', 'B', 'C', 'D'].forEach(level => {
+        HEBUT_RAW_CATALOG[level].forEach((name, idx) => {
+          const mapped = VERIFIED_URLS[name];
+          list.push({
+            id: mapped && mapped.featuredId ? mapped.featuredId : `hebut-${level.toLowerCase()}-${idx + 1}`,
+            name,
+            hebutLevel: level,
+            category: inferCategory(name),
+            isGradOnly: name.includes('本科不可报'),
+            verifiedUrl: mapped ? mapped.url : null,
+            searchUrl: `https://www.baidu.com/s?wd=${encodeURIComponent(name + ' 2027 官网 报名时间')}`
+          });
+        });
+      });
+      return list;
+    })();
+
+    // =========================================================================
+    // 4. STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'contest_pulse_state_v1';
+    const DEFAULT_PERSIST = {
+      bookmarks: ['tiaozhanbei-20-2027', 'mcm-icm-2027', 'lanqiao-18-2027', 'junction-2027'],
+      customContests: [],
+      overrides: {},
+      checklists: {
+        'tiaozhanbei-20-2027': [
+          { text: '确定选题与指导老师', done: true },
+          { text: '完成实验数据与申报书初稿', done: false },
+          { text: '关注本校 3 月校赛通知', done: false }
+        ],
+        'mcm-icm-2027': [
+          { text: '确认 3 人队伍与顾问账号注册', done: false },
+          { text: '准备 LaTeX 论文模板与代码库', done: false }
+        ]
+      },
+      timezone: 'Asia/Shanghai'
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_PERSIST));
+        const p = JSON.parse(raw);
+        return {
+          bookmarks: Array.isArray(p.bookmarks) ? p.bookmarks : DEFAULT_PERSIST.bookmarks,
+          customContests: Array.isArray(p.customContests) ? p.customContests : [],
+          overrides: p.overrides && typeof p.overrides === 'object' ? p.overrides : {},
+          checklists: p.checklists && typeof p.checklists === 'object' ? p.checklists : DEFAULT_PERSIST.checklists,
+          timezone: p.timezone || 'Asia/Shanghai'
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_PERSIST));
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(persist)); } catch (e) {}
+    }
+
+    let persist = loadState();
+    let liveCodeforces = [];
+    let ui = {
+      view: 'dashboard',
+      search: '',
+      level: 'all',
+      category: 'all',
+      status: 'all',
+      sort: 'urgency',
+      hideGrad: true,
+      cashOnly: false,
+      activeDetailId: null,
+      modalTab: 'info',
+      settingsTab: 'prefs'
+    };
+
+    function getRewardMeta(contest) {
+      const ov = persist.overrides[contest.id] || {};
+      const base = REWARD_INFO[contest.id] || LEVEL_DEFAULT_REWARD[contest.hebutLevel] || LEVEL_DEFAULT_REWARD.D;
+      return {
+        tierLabel: base.tierLabel,
+        prizeSummary: ov.prize || contest.prizeSummary || base.prizeSummary,
+        prizeDetail: ov.prize ? `自定义记录：${ov.prize}` : (contest.prizeDetail || base.prizeDetail || base.prizeSummary),
+        hasCashPrize: Boolean(contest.hasCashPrize || base.hasCashPrize || (ov.prize && /[\$€¥元万千]/.test(ov.prize))),
+        prizeRank: base.prizeRank || 60
+      };
+    }
+
+    // =========================================================================
+    // 5. REAL-TIME ENGINE
+    // =========================================================================
+    function getEffectiveContests() {
+      const merged = [];
+      const seen = new Set();
+
+      FEATURED_CONTESTS.forEach(c => {
+        const ov = persist.overrides[c.id] || {};
+        merged.push({
+          ...c,
+          regEnd: ov.regEnd || c.regEnd,
+          contestStart: ov.contestStart || c.contestStart,
+          url: ov.url || c.url,
+          notes: ov.notes !== undefined ? ov.notes : c.notes
+        });
+        seen.add(c.id);
+      });
+
+      HEBUT_CATALOG.forEach(item => {
+        if (seen.has(item.id)) return;
+        const ov = persist.overrides[item.id];
+        if (ov && (ov.regEnd || ov.contestStart)) {
+          merged.push({
+            id: item.id,
+            name: item.name,
+            shortName: item.name,
+            hebutLevel: item.hebutLevel,
+            category: item.category,
+            isGradOnly: item.isGradOnly,
+            regEnd: ov.regEnd || null,
+            contestStart: ov.contestStart || null,
+            url: ov.url || item.verifiedUrl || item.searchUrl,
+            urlLabel: (ov.url || item.verifiedUrl) ? '官网' : '查官网',
+            scheduleText: '已自定义时间节点',
+            notes: ov.notes || `河北工业大学竞赛指导目录 ${item.hebutLevel} 级收录赛事。`,
+            milestones: []
+          });
+          seen.add(item.id);
+        }
+      });
+
+      persist.customContests.forEach(c => { if (!seen.has(c.id)) { merged.push(c); seen.add(c.id); } });
+      liveCodeforces.forEach(c => { if (!seen.has(c.id)) { merged.push(c); seen.add(c.id); } });
+      return merged;
+    }
+
+    function computeRealtimeStatus(contest, nowMs) {
+      const regStartMs = contest.regStart ? Date.parse(contest.regStart) : null;
+      const regEndMs = contest.regEnd ? Date.parse(contest.regEnd) : null;
+      const startMs = contest.contestStart ? Date.parse(contest.contestStart) : null;
+      const endMs = contest.contestEnd ? Date.parse(contest.contestEnd) : null;
+      const finalMs = contest.finalDate ? Date.parse(contest.finalDate) : null;
+
+      if (startMs && endMs && nowMs >= startMs && nowMs <= endMs) {
+        return { code: 'ongoing', label: '进行中', targetMs: endMs, targetLabel: '距结束', urgencyScore: (endMs - nowMs) / 1000, progress: Math.min(100, Math.max(5, Math.round(((nowMs - startMs) / (endMs - startMs)) * 100))) };
+      }
+      if (regEndMs && nowMs < regEndMs && (!regStartMs || nowMs >= regStartMs)) {
+        const span = regStartMs ? (regEndMs - regStartMs) : (30 * 86400000);
+        const elapsed = regStartMs ? (nowMs - regStartMs) : Math.max(0, span - (regEndMs - nowMs));
+        return { code: 'registering', label: '报名中', targetMs: regEndMs, targetLabel: '距报名截止', urgencyScore: (regEndMs - nowMs) / 1000, progress: Math.min(98, Math.max(6, Math.round((elapsed / Math.max(1, span)) * 100))) };
+      }
+      if (regStartMs && nowMs < regStartMs) {
+        return { code: 'upcoming', label: '即将报名', targetMs: regStartMs, targetLabel: '距报名开启', urgencyScore: (regStartMs - nowMs) / 1000 + 86400 * 3, progress: 15 };
+      }
+      if (startMs && nowMs < startMs) {
+        return { code: 'upcoming', label: regEndMs && nowMs >= regEndMs ? '备赛中' : '即将开赛', targetMs: startMs, targetLabel: '距开赛', urgencyScore: (startMs - nowMs) / 1000 + 86400 * 2, progress: 55 };
+      }
+      if (finalMs && nowMs < finalMs) {
+        return { code: 'upcoming', label: '备战决赛', targetMs: finalMs, targetLabel: '距总决赛', urgencyScore: (finalMs - nowMs) / 1000 + 86400 * 5, progress: 75 };
+      }
+      if (contest.manualStatus === 'registering') return { code: 'registering', label: '预注册开放', targetMs: null, targetLabel: '持续开放中', urgencyScore: 86400 * 25, progress: 40 };
+      if (contest.manualStatus === 'upcoming') return { code: 'upcoming', label: '备赛中', targetMs: null, targetLabel: '关注官网节点', urgencyScore: 86400 * 60, progress: 30 };
+      if (contest.manualStatus === 'rolling') return { code: 'rolling', label: '常年滚动', targetMs: null, targetLabel: '按批次开考', urgencyScore: 86400 * 120, progress: 50 };
+      if ((endMs && nowMs > endMs) || (startMs && nowMs > startMs) || (regEndMs && nowMs > regEndMs)) {
+        return { code: 'ended', label: '本届已完赛', targetMs: null, targetLabel: '等待下届', urgencyScore: 86400 * 999, progress: 100 };
+      }
+      return { code: 'rolling', label: '待通知', targetMs: null, targetLabel: '查官网动态', urgencyScore: 86400 * 500, progress: 0 };
+    }
+
+    function formatCountdown(targetMs, nowMs) {
+      if (!targetMs) return null;
+      const totalSec = Math.floor(Math.max(0, targetMs - nowMs) / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = String(Math.floor((totalSec % 86400) / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      return { days, hours, mins, secs, isUrgent: days <= 7 };
+    }
+
+    function formatDateInTZ(isoOrMs, tz) {
+      if (!isoOrMs) return '待定';
+      const d = new Date(isoOrMs);
+      if (Number.isNaN(d.getTime())) return '待定';
+      const opts = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false };
+      if (tz && tz !== 'local') opts.timeZone = tz;
+      try { return new Intl.DateTimeFormat('zh-CN', opts).format(d); } catch (e) { return d.toLocaleString('zh-CN'); }
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const opts = { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+      if (persist.timezone && persist.timezone !== 'local') opts.timeZone = persist.timezone;
+      try { document.getElementById('live-clock').textContent = new Intl.DateTimeFormat('zh-CN', opts).format(now); }
+      catch (e) { document.getElementById('live-clock').textContent = now.toLocaleTimeString('zh-CN'); }
+    }
+
+    // =========================================================================
+    // 6. LIVE CODEFORCES SYNC (triggered in Settings)
+    // =========================================================================
+    async function syncCodeforces(userTriggered = true) {
+      const icon = document.getElementById('sync-cf-icon');
+      const txt = document.getElementById('sync-cf-text');
+      const msg = document.getElementById('sync-status-msg');
+      icon.classList.add('animate-spin');
+      txt.textContent = '同步中...';
+
+      try {
+        const res = await fetch('https://codeforces.com/api/contest.list?gym=false');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.status !== 'OK' || !Array.isArray(data.result)) throw new Error('API 异常');
+
+        liveCodeforces = data.result
+          .filter(c => c.phase === 'BEFORE' || c.phase === 'CODING')
+          .sort((a, b) => a.startTimeSeconds - b.startTimeSeconds)
+          .slice(0, 6)
+          .map(c => {
+            const startIso = new Date(c.startTimeSeconds * 1000).toISOString();
+            const endIso = new Date((c.startTimeSeconds + c.durationSeconds) * 1000).toISOString();
+            return {
+              id: `cf-${c.id}`,
+              name: c.name,
+              shortName: `Codeforces #${c.id}`,
+              hebutLevel: 'INTL',
+              category: 'cs',
+              isLiveApi: true,
+              contestStart: startIso,
+              contestEnd: endIso,
+              url: `https://codeforces.com/contest/${c.id}`,
+              urlLabel: 'Codeforces',
+              scheduleText: `实时同步 · 时长 ${(c.durationSeconds / 3600).toFixed(1)} 小时`,
+              notes: '通过 Codeforces 官方公共 API 实时拉取的最新国际算法周赛。',
+              milestones: [{ label: 'Codeforces 开赛', date: startIso, type: 'contest' }]
+            };
+          });
+        msg.textContent = `已同步 ${liveCodeforces.length} 场 Codeforces 实时赛事（${new Date().toLocaleTimeString('zh-CN')}）。`;
+        if (userTriggered) showToast(`已同步 ${liveCodeforces.length} 场实时算法赛`);
+        renderAll();
+      } catch (err) {
+        msg.textContent = `当前网络无法直连 Codeforces API，已保持内置 ${FEATURED_CONTESTS.length} 项重点赛与 ${HEBUT_CATALOG.length} 项全量目录本地实时运行。`;
+        if (userTriggered) showToast('实时接口暂不可达，已保持本地倒计时运行');
+      } finally {
+        icon.classList.remove('animate-spin');
+        txt.textContent = '立即同步';
+      }
+    }
+
+    // =========================================================================
+    // 7. CLEAN RENDERERS
+    // =========================================================================
+    const LEVEL_BADGE = {
+      A1: 'text-rose-700 bg-rose-50',
+      A2: 'text-orange-700 bg-orange-50',
+      B: 'text-indigo-700 bg-indigo-50',
+      C: 'text-sky-700 bg-sky-50',
+      D: 'text-slate-600 bg-slate-100',
+      INTL: 'text-violet-700 bg-violet-50'
+    };
+
+    const STATUS_DOT = {
+      registering: 'bg-emerald-500 animate-pulse-dot',
+      ongoing: 'bg-amber-500 animate-pulse-dot',
+      upcoming: 'bg-sky-500',
+      rolling: 'bg-violet-400',
+      ended: 'bg-slate-300'
+    };
+
+    const LEVEL_ORDER = { A1: 1, A2: 2, B: 3, C: 4, D: 5, INTL: 6 };
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function updateStatusCounts(allContests, nowMs) {
+      let reg = 0, ong = 0, upc = 0;
+      allContests.forEach(c => {
+        const code = computeRealtimeStatus(c, nowMs).code;
+        if (code === 'registering') reg++;
+        else if (code === 'ongoing') ong++;
+        else if (code === 'upcoming') upc++;
+      });
+      document.getElementById('cnt-all').textContent = allContests.length;
+      document.getElementById('cnt-registering').textContent = reg;
+      document.getElementById('cnt-ongoing').textContent = ong;
+      document.getElementById('cnt-upcoming').textContent = upc;
+      document.getElementById('cnt-bookmarked').textContent = persist.bookmarks.length;
+      document.getElementById('catalog-count-badge').textContent = HEBUT_CATALOG.length;
+
+      // Active preference indicator
+      const hints = [];
+      if (ui.cashOnly) hints.push('仅看现金赏金赛');
+      if (ui.level !== 'all') hints.push(`等级：${ui.level}`);
+      if (ui.category !== 'all') hints.push('已按学科筛选');
+      if (ui.sort !== 'urgency') hints.push(ui.sort === 'prize' ? '按赏金优先排序' : ui.sort === 'level' ? '按分级排序' : '按名称排序');
+      const bar = document.getElementById('active-pref-bar');
+      if (hints.length > 0) {
+        bar.classList.remove('hidden');
+        document.getElementById('active-pref-text').textContent = '当前视图：' + hints.join(' · ');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function renderDashboard() {
+      const nowMs = Date.now();
+      const allContests = getEffectiveContests();
+      updateStatusCounts(allContests, nowMs);
+
+      const q = ui.search.trim().toLowerCase();
+      const list = allContests
+        .map(c => ({ ...c, _st: computeRealtimeStatus(c, nowMs) }))
+        .filter(c => {
+          if (ui.hideGrad && c.isGradOnly) return false;
+          if (ui.cashOnly && !getRewardMeta(c).hasCashPrize) return false;
+          if (ui.level !== 'all' && c.hebutLevel !== ui.level) return false;
+          if (ui.category !== 'all' && c.category !== ui.category) return false;
+          if (ui.status === 'bookmarked' && !persist.bookmarks.includes(c.id)) return false;
+          if (ui.status !== 'all' && ui.status !== 'bookmarked' && c._st.code !== ui.status) return false;
+          if (q && !`${c.name} ${c.shortName || ''} ${c.hebutLevel} ${c.notes || ''}`.toLowerCase().includes(q)) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          if (ui.sort === 'level') {
+            const d = (LEVEL_ORDER[a.hebutLevel] || 9) - (LEVEL_ORDER[b.hebutLevel] || 9);
+            return d !== 0 ? d : a._st.urgencyScore - b._st.urgencyScore;
+          }
+          if (ui.sort === 'prize') {
+            const d = getRewardMeta(b).prizeRank - getRewardMeta(a).prizeRank;
+            return d !== 0 ? d : a._st.urgencyScore - b._st.urgencyScore;
+          }
+          if (ui.sort === 'name') return a.name.localeCompare(b.name, 'zh-CN');
+          return a._st.urgencyScore - b._st.urgencyScore;
+        });
+
+      const grid = document.getElementById('contest-grid');
+      const empty = document.getElementById('empty-state');
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = list.map(c => {
+        const st = c._st;
+        const dotCls = STATUS_DOT[st.code] || STATUS_DOT.rolling;
+        const lvlCls = LEVEL_BADGE[c.hebutLevel] || LEVEL_BADGE.D;
+        const cd = formatCountdown(st.targetMs, nowMs);
+        const reward = getRewardMeta(c);
+        const isStarred = persist.bookmarks.includes(c.id);
+
+        return `
+          <article class="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 hover:shadow-sm transition p-4 flex flex-col justify-between">
+            <div>
+              <!-- Row 1: Status + Level + Bookmark -->
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                    <span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span>
+                    ${escapeHtml(st.label)}
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${lvlCls}">
+                    ${c.hebutLevel === 'INTL' ? (c.isLiveApi ? '实时API' : '国际/专项') : `${c.hebutLevel} 级`}
+                  </span>
+                </div>
+                <button type="button" data-action="bookmark" data-id="${escapeHtml(c.id)}" aria-label="收藏" class="p-1 rounded hover:bg-slate-100 transition ${isStarred ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}">
+                  <i data-lucide="star" class="w-3.5 h-3.5 ${isStarred ? 'fill-amber-400' : ''}"></i>
+                </button>
+              </div>
+
+              <!-- Row 2: Title -->
+              <button type="button" data-action="detail" data-id="${escapeHtml(c.id)}" class="mt-2.5 text-left block w-full group">
+                <h3 class="text-[15px] font-semibold text-slate-900 group-hover:text-indigo-600 transition leading-snug line-clamp-2">
+                  ${escapeHtml(c.name)}
+                </h3>
+              </button>
+
+              <!-- Row 3: Reward (clean single line, no heavy box) -->
+              <div class="mt-2 flex items-center gap-1.5 text-xs ${reward.hasCashPrize ? 'text-amber-700 font-medium' : 'text-slate-500'}">
+                <i data-lucide="${reward.hasCashPrize ? 'trophy' : 'award'}" class="w-3.5 h-3.5 shrink-0 ${reward.hasCashPrize ? 'text-amber-500' : 'text-slate-400'}"></i>
+                <span class="truncate" title="${escapeHtml(reward.prizeDetail)}">${escapeHtml(reward.prizeSummary)}</span>
+              </div>
+
+              <!-- Row 4: Clean Typographic Countdown -->
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-baseline justify-between gap-2">
+                <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(st.targetLabel)}</span>
+                ${cd ? `
+                  <span class="font-mono-num text-sm font-semibold ${cd.isUrgent ? 'text-rose-600' : 'text-slate-900'}" data-cd-id="${escapeHtml(c.id)}">
+                    ${cd.days}天 ${cd.hours}:${cd.mins}:${cd.secs}
+                  </span>
+                ` : `
+                  <span class="text-xs font-medium text-slate-600 truncate text-right">${escapeHtml(c.scheduleText ? c.scheduleText.split('·')[0].trim() : '见官网')}</span>
+                `}
+              </div>
+            </div>
+
+            <!-- Row 5: Quiet Actions -->
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3 text-slate-500">
+                <button type="button" data-action="detail" data-id="${escapeHtml(c.id)}" class="hover:text-slate-900 transition">详情</button>
+                ${st.targetMs ? `<button type="button" data-action="ics" data-id="${escapeHtml(c.id)}" class="hover:text-slate-900 transition">导出日历</button>` : ''}
+              </div>
+              <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-indigo-600 hover:text-indigo-800 transition">
+                <span>${escapeHtml(c.urlLabel || '官网')}</span>
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function tickCountdowns() {
+      updateClock();
+      const nowMs = Date.now();
+      const byId = new Map(getEffectiveContests().map(c => [c.id, c]));
+      document.querySelectorAll('[data-cd-id]').forEach(el => {
+        const c = byId.get(el.getAttribute('data-cd-id'));
+        if (!c) return;
+        const st = computeRealtimeStatus(c, nowMs);
+        const cd = formatCountdown(st.targetMs, nowMs);
+        if (cd) el.textContent = `${cd.days}天 ${cd.hours}:${cd.mins}:${cd.secs}`;
+      });
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById('timeline-container');
+      const events = [];
+      getEffectiveContests().forEach(c => {
+        if (ui.hideGrad && c.isGradOnly) return;
+        if (ui.cashOnly && !getRewardMeta(c).hasCashPrize) return;
+        if (Array.isArray(c.milestones) && c.milestones.length) {
+          c.milestones.forEach(m => {
+            const ms = Date.parse(m.date);
+            if (!Number.isNaN(ms)) events.push({ ms, label: m.label, type: m.type, contest: c });
+          });
+        } else {
+          if (c.regEnd) events.push({ ms: Date.parse(c.regEnd), label: '报名截止', type: 'reg', contest: c });
+          if (c.contestStart) events.push({ ms: Date.parse(c.contestStart), label: '正式开赛', type: 'contest', contest: c });
+        }
+      });
+      events.sort((a, b) => a.ms - b.ms);
+
+      const groups = new Map();
+      events.forEach(ev => {
+        const d = new Date(ev.ms);
+        const key = `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(ev);
+      });
+
+      const nowMs = Date.now();
+      container.innerHTML = Array.from(groups.entries()).map(([month, items]) => `
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">${escapeHtml(month)}</h3>
+          <div class="bg-white rounded-xl border border-slate-200/80 divide-y divide-slate-100">
+            ${items.map(ev => {
+              const dot = ev.type === 'reg' ? 'bg-emerald-500' : ev.type === 'final' ? 'bg-indigo-600' : 'bg-amber-500';
+              const passed = ev.ms < nowMs;
+              const reward = getRewardMeta(ev.contest);
+              return `
+                <div class="px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 ${passed ? 'opacity-55' : ''}">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
+                    <span class="font-mono-num text-xs text-slate-500 w-32 shrink-0">${escapeHtml(formatDateInTZ(ev.ms, persist.timezone))}</span>
+                    <button type="button" data-action="detail" data-id="${escapeHtml(ev.contest.id)}" class="text-sm font-medium text-slate-900 hover:text-indigo-600 truncate text-left">
+                      ${escapeHtml(ev.contest.shortName || ev.contest.name)}
+                    </button>
+                    <span class="text-xs text-slate-400 shrink-0">${escapeHtml(ev.label)}</span>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0 text-xs">
+                    <span class="hidden md:inline text-slate-400 truncate max-w-[180px]">${escapeHtml(reward.prizeSummary)}</span>
+                    <a href="${escapeHtml(ev.contest.url)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline inline-flex items-center gap-0.5">
+                      官网<i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                    </a>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderCatalog() {
+      const nowMs = Date.now();
+      const q = ui.search.trim().toLowerCase();
+      const effectiveMap = new Map(getEffectiveContests().map(c => [c.id, c]));
+
+      const filtered = HEBUT_CATALOG.filter(item => {
+        if (ui.hideGrad && item.isGradOnly) return false;
+        if (ui.cashOnly && !getRewardMeta(item).hasCashPrize) return false;
+        if (ui.level !== 'all' && ui.level !== 'INTL' && item.hebutLevel !== ui.level) return false;
+        if (ui.category !== 'all' && item.category !== ui.category) return false;
+        if (ui.status === 'bookmarked' && !persist.bookmarks.includes(item.id)) return false;
+        if (q && !`${item.name} ${item.hebutLevel}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('catalog-filtered-count').textContent = `${filtered.length} / ${HEBUT_CATALOG.length} 项`;
+      document.getElementById('catalog-tbody').innerHTML = filtered.map(item => {
+        const eff = effectiveMap.get(item.id);
+        const st = eff ? computeRealtimeStatus(eff, nowMs) : { code: 'rolling', label: item.isGradOnly ? '本科不可报' : '待通知' };
+        const lvlCls = LEVEL_BADGE[item.hebutLevel] || LEVEL_BADGE.D;
+        const reward = getRewardMeta(eff || item);
+        const isStarred = persist.bookmarks.includes(item.id);
+        const ov = persist.overrides[item.id];
+        const linkUrl = (ov && ov.url) || item.verifiedUrl || item.searchUrl;
+        const isVerified = Boolean((ov && ov.url) || item.verifiedUrl);
+
+        return `
+          <tr class="hover:bg-slate-50/70 transition ${item.isGradOnly ? 'opacity-55' : ''}">
+            <td class="py-2.5 px-4 whitespace-nowrap">
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${lvlCls}">${item.hebutLevel} 级</span>
+            </td>
+            <td class="py-2.5 px-3">
+              <button type="button" data-action="detail" data-id="${escapeHtml(item.id)}" class="text-left font-medium text-slate-900 hover:text-indigo-600 transition">
+                ${escapeHtml(item.name)}
+              </button>
+            </td>
+            <td class="py-2.5 px-3 text-xs ${reward.hasCashPrize ? 'text-amber-700 font-medium' : 'text-slate-500'}">
+              <span class="truncate block max-w-[200px]" title="${escapeHtml(reward.prizeDetail)}">${escapeHtml(reward.prizeSummary)}</span>
+            </td>
+            <td class="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full ${STATUS_DOT[st.code] || STATUS_DOT.rolling}"></span>
+                ${escapeHtml(st.label)}
+              </span>
+            </td>
+            <td class="py-2.5 px-4 text-right whitespace-nowrap text-xs">
+              <div class="inline-flex items-center gap-2.5">
+                <button type="button" data-action="bookmark" data-id="${escapeHtml(item.id)}" class="${isStarred ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}" title="收藏">
+                  <i data-lucide="star" class="w-3.5 h-3.5 ${isStarred ? 'fill-amber-400' : ''}"></i>
+                </button>
+                <a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" class="font-medium ${isVerified ? 'text-indigo-600 hover:text-indigo-800' : 'text-slate-500 hover:text-slate-800'} inline-flex items-center gap-0.5">
+                  ${isVerified ? '官网' : '查官网'}<i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      updateClock();
+      renderDashboard();
+      if (ui.view === 'timeline') renderTimeline();
+      if (ui.view === 'catalog') renderCatalog();
+    }
+
+    // =========================================================================
+    // 8. DETAIL MODAL (Separated Info Tab vs Edit Settings Tab)
+    // =========================================================================
+    function findContestById(id) {
+      const eff = getEffectiveContests().find(c => c.id === id);
+      if (eff) return eff;
+      const cat = HEBUT_CATALOG.find(h => h.id === id);
+      if (!cat) return null;
+      return {
+        id: cat.id,
+        name: cat.name,
+        hebutLevel: cat.hebutLevel,
+        category: cat.category,
+        isGradOnly: cat.isGradOnly,
+        url: cat.verifiedUrl || cat.searchUrl,
+        urlLabel: cat.verifiedUrl ? '官方入口' : '检索最新官方通知',
+        notes: `《河北工业大学大学生竞赛指导目录》${cat.hebutLevel} 级收录赛事。可切换到“时间与赏金设置”录入校赛或省赛截止日期。`
+      };
+    }
+
+    function toDatetimeLocalValue(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function openDetailModal(id, tab = 'info') {
+      const c = findContestById(id);
+      if (!c) return;
+      ui.activeDetailId = id;
+      ui.modalTab = tab;
+      const st = computeRealtimeStatus(c, Date.now());
+      const lvlCls = LEVEL_BADGE[c.hebutLevel] || LEVEL_BADGE.D;
+      const reward = getRewardMeta(c);
+      const checklist = persist.checklists[id] || [];
+
+      document.getElementById('modal-header-content').innerHTML = `
+        <div class="flex items-center gap-2 text-xs">
+          <span class="inline-flex items-center gap-1.5 font-medium text-slate-600">
+            <span class="w-1.5 h-1.5 rounded-full ${STATUS_DOT[st.code] || STATUS_DOT.rolling}"></span>
+            ${escapeHtml(st.label)}
+          </span>
+          <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${lvlCls}">${c.hebutLevel === 'INTL' ? '国际/专项' : `河北工大 ${c.hebutLevel} 级`}</span>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">${escapeHtml(c.name)}</h3>
+      `;
+
+      document.querySelectorAll('.modal-tab').forEach(btn => {
+        const active = btn.getAttribute('data-modal-tab') === tab;
+        btn.className = `modal-tab pb-2 border-b-2 transition ${active ? 'font-semibold text-slate-900 border-slate-900' : 'font-medium text-slate-500 hover:text-slate-800 border-transparent'}`;
+      });
+
+      const body = document.getElementById('modal-body-content');
+      if (tab === 'info') {
+        body.innerHTML = `
+          <div class="space-y-5">
+            <div class="space-y-2">
+              <div class="flex items-center gap-1.5 text-xs font-semibold ${reward.hasCashPrize ? 'text-amber-700' : 'text-slate-700'}">
+                <i data-lucide="${reward.hasCashPrize ? 'trophy' : 'award'}" class="w-3.5 h-3.5"></i>
+                <span>${escapeHtml(reward.tierLabel)}</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(reward.prizeDetail)}</p>
+              ${c.scheduleText ? `<p class="text-xs text-slate-500 pt-1">${escapeHtml(c.scheduleText)}</p>` : ''}
+              <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(c.notes || '')}</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+                <span>${escapeHtml(c.urlLabel || '访问官网')}</span>
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              </a>
+              ${c.extraUrl ? `
+                <a href="${escapeHtml(c.extraUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+                  <span>${escapeHtml(c.extraUrlLabel || '补充指南')}</span>
+                  <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                </a>
+              ` : ''}
+            </div>
+
+            <div class="border-t border-slate-100 pt-4 space-y-2.5">
+              <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">备赛清单</h4>
+              <div class="space-y-1.5">
+                ${checklist.length === 0 ? '<p class="text-xs text-slate-400">暂无待办项，可在下方添加。</p>' : checklist.map((item, idx) => `
+                  <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+                    <label class="flex items-center gap-2 text-xs cursor-pointer flex-1">
+                      <input type="checkbox" data-check-idx="${idx}" ${item.done ? 'checked' : ''} class="rounded text-slate-900" />
+                      <span class="${item.done ? 'line-through text-slate-400' : 'text-slate-700'}">${escapeHtml(item.text)}</span>
+                    </label>
+                    <button type="button" data-del-check="${idx}" class="text-slate-300 hover:text-rose-600 p-1" aria-label="删除">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex gap-2 pt-1">
+                <input id="new-check-input" type="text" placeholder="添加备赛任务..." class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-slate-400" />
+                <button type="button" id="btn-add-check" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold hover:bg-slate-200">添加</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        const ov = persist.overrides[id] || {};
+        body.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <p class="text-slate-500">在此自定义该竞赛的报名截止时间、开赛时间、链接或本校奖金备注，保存后立即同步到看板倒计时。</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">报名截止时间</label>
+                <input id="edit-reg-end" type="datetime-local" value="${toDatetimeLocalValue(c.regEnd)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">正式开赛时间</label>
+                <input id="edit-contest-start" type="datetime-local" value="${toDatetimeLocalValue(c.contestStart)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">官网 / 校赛通知链接</label>
+              <input id="edit-url" type="url" value="${escapeHtml(c.url || '')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">自定义赏金 / 校奖备注</label>
+              <input id="edit-prize" type="text" value="${escapeHtml(ov.prize || '')}" placeholder="如：校级国一奖 ¥3000" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white" />
+            </div>
+            <div class="pt-1 flex justify-end">
+              <button type="button" id="btn-save-override" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 transition">
+                保存设置
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      const isCustom = persist.customContests.some(x => x.id === id);
+      document.getElementById('modal-footer-left').innerHTML = `
+        ${st.targetMs ? `<button type="button" id="btn-modal-ics" class="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1"><i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>导出 .ics 日历</button>` : ''}
+        ${isCustom ? `<button type="button" id="btn-delete-custom" class="text-xs font-medium text-rose-600 hover:text-rose-800 ml-3">删除此赛事</button>` : ''}
+      `;
+
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+
+      if (tab === 'info') {
+        document.getElementById('btn-add-check').addEventListener('click', () => {
+          const txt = document.getElementById('new-check-input').value.trim();
+          if (!txt) return;
+          if (!persist.checklists[id]) persist.checklists[id] = [];
+          persist.checklists[id].push({ text: txt, done: false });
+          saveState();
+          openDetailModal(id, 'info');
+        });
+        document.querySelectorAll('[data-check-idx]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const idx = Number(cb.getAttribute('data-check-idx'));
+            if (persist.checklists[id] && persist.checklists[id][idx]) {
+              persist.checklists[id][idx].done = cb.checked;
+              saveState();
+              openDetailModal(id, 'info');
+            }
+          });
+        });
+        document.querySelectorAll('[data-del-check]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-del-check'));
+            if (persist.checklists[id]) {
+              persist.checklists[id].splice(idx, 1);
+              saveState();
+              openDetailModal(id, 'info');
+            }
+          });
+        });
+      } else {
+        document.getElementById('btn-save-override').addEventListener('click', () => {
+          const regVal = document.getElementById('edit-reg-end').value;
+          const startVal = document.getElementById('edit-contest-start').value;
+          const urlVal = document.getElementById('edit-url').value.trim();
+          const prizeVal = document.getElementById('edit-prize').value.trim();
+          persist.overrides[id] = {
+            regEnd: regVal ? new Date(regVal).toISOString() : null,
+            contestStart: startVal ? new Date(startVal).toISOString() : null,
+            url: urlVal || c.url,
+            prize: prizeVal || undefined
+          };
+          saveState();
+          renderAll();
+          openDetailModal(id, 'info');
+          showToast('设置已保存并同步至实时看板');
+        });
+      }
+
+      const icsBtn = document.getElementById('btn-modal-ics');
+      if (icsBtn) icsBtn.addEventListener('click', () => downloadICS(c));
+      const delBtn = document.getElementById('btn-delete-custom');
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          persist.customContests = persist.customContests.filter(x => x.id !== id);
+          persist.bookmarks = persist.bookmarks.filter(x => x !== id);
+          saveState();
+          closeDetailModal();
+          renderAll();
+          showToast('已删除自定义竞赛');
+        });
+      }
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      ui.activeDetailId = null;
+    }
+
+    // =========================================================================
+    // 9. EXPORT & TOAST
+    // =========================================================================
+    function downloadICS(contest) {
+      const st = computeRealtimeStatus(contest, Date.now());
+      if (!st.targetMs) return;
+      const fmt = d => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const ics = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ContestPulse//CN', 'BEGIN:VEVENT',
+        `UID:${contest.id}@contestpulse`, `DTSTAMP:${fmt(new Date())}`,
+        `DTSTART:${fmt(new Date(st.targetMs))}`, `DTEND:${fmt(new Date(st.targetMs + 3600000))}`,
+        `SUMMARY:${contest.name} (${st.targetLabel})`, `DESCRIPTION:官方链接: ${contest.url || ''}`,
+        'END:VEVENT', 'END:VCALENDAR'
+      ].join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      a.download = `${(contest.shortName || contest.id).replace(/\s+/g, '_')}.ics`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      showToast('已导出 .ics 日历提醒');
+    }
+
+    function exportBackupJSON() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(persist, null, 2)], { type: 'application/json' }));
+      a.download = `contest_pulse_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      showToast('已导出个人数据备份');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // 10. VIEW & EVENT WIRING
+    // =========================================================================
+    function switchView(viewName) {
+      ui.view = viewName;
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.getAttribute('data-view') === viewName;
+        btn.className = `view-tab px-3 py-1.5 rounded-md text-xs sm:text-sm transition ${active ? 'font-semibold text-slate-900 bg-slate-100' : 'font-medium text-slate-500 hover:text-slate-900'}`;
+      });
+      document.getElementById('view-dashboard').classList.toggle('hidden', viewName !== 'dashboard');
+      document.getElementById('view-timeline').classList.toggle('hidden', viewName !== 'timeline');
+      document.getElementById('view-catalog').classList.toggle('hidden', viewName !== 'catalog');
+      renderAll();
+    }
+
+    function setStatusPill(status) {
+      ui.status = status;
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        const active = btn.getAttribute('data-status-pill') === status;
+        btn.className = active
+          ? 'status-pill px-2.5 py-1 rounded-full font-semibold bg-slate-900 text-white transition inline-flex items-center gap-1'
+          : 'status-pill px-2.5 py-1 rounded-full font-medium text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1';
+      });
+      renderAll();
+    }
+
+    function openSettingsDrawer(tab = 'prefs') {
+      ui.settingsTab = tab;
+      const drawer = document.getElementById('settings-drawer-backdrop');
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+      document.querySelectorAll('.settings-tab').forEach(btn => {
+        const active = btn.getAttribute('data-settings-tab') === tab;
+        btn.className = `settings-tab pb-2.5 border-b-2 transition ${active ? 'font-semibold text-slate-900 border-slate-900' : 'font-medium text-slate-500 hover:text-slate-800 border-transparent'}`;
+      });
+      document.getElementById('settings-panel-prefs').classList.toggle('hidden', tab !== 'prefs');
+      document.getElementById('settings-panel-add').classList.toggle('hidden', tab !== 'add');
+      lucide.createIcons();
+    }
+
+    function closeSettingsDrawer() {
+      const drawer = document.getElementById('settings-drawer-backdrop');
+      drawer.classList.add('hidden');
+      drawer.classList.remove('flex');
+    }
+
+    function resetFilters() {
+      ui.search = ''; ui.level = 'all'; ui.category = 'all'; ui.cashOnly = false; ui.sort = 'urgency';
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-level').value = 'all';
+      document.getElementById('filter-category').value = 'all';
+      document.getElementById('toggle-cash-only').checked = false;
+      document.getElementById('sort-select').value = 'urgency';
+      setStatusPill('all');
+    }
+
+    function initEvents() {
+      document.querySelectorAll('.view-tab').forEach(b => b.addEventListener('click', () => switchView(b.getAttribute('data-view'))));
+      document.querySelectorAll('.status-pill').forEach(b => b.addEventListener('click', () => setStatusPill(b.getAttribute('data-status-pill'))));
+      document.querySelectorAll('.settings-tab').forEach(b => b.addEventListener('click', () => openSettingsDrawer(b.getAttribute('data-settings-tab'))));
+      document.querySelectorAll('.modal-tab').forEach(b => b.addEventListener('click', () => {
+        if (ui.activeDetailId) openDetailModal(ui.activeDetailId, b.getAttribute('data-modal-tab'));
+      }));
+
+      document.getElementById('btn-open-settings').addEventListener('click', () => openSettingsDrawer('prefs'));
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettingsDrawer);
+      document.getElementById('settings-drawer-backdrop').addEventListener('click', e => {
+        if (e.target.id === 'settings-drawer-backdrop') closeSettingsDrawer();
+      });
+
+      document.getElementById('search-input').addEventListener('input', e => { ui.search = e.target.value; renderAll(); });
+      document.getElementById('filter-level').addEventListener('change', e => { ui.level = e.target.value; renderAll(); });
+      document.getElementById('filter-category').addEventListener('change', e => { ui.category = e.target.value; renderAll(); });
+      document.getElementById('btn-reset-filters').addEventListener('click', resetFilters);
+      document.getElementById('btn-empty-reset').addEventListener('click', resetFilters);
+
+      const tzEl = document.getElementById('tz-select');
+      tzEl.value = persist.timezone;
+      tzEl.addEventListener('change', e => { persist.timezone = e.target.value; saveState(); renderAll(); showToast('已切换显示时区'); });
+
+      document.getElementById('sort-select').addEventListener('change', e => { ui.sort = e.target.value; renderAll(); });
+      document.getElementById('toggle-hide-grad').addEventListener('change', e => { ui.hideGrad = e.target.checked; renderAll(); });
+      document.getElementById('toggle-cash-only').addEventListener('change', e => { ui.cashOnly = e.target.checked; renderAll(); });
+      document.getElementById('btn-sync-cf').addEventListener('click', () => syncCodeforces(true));
+      document.getElementById('btn-export-json').addEventListener('click', exportBackupJSON);
+
+      document.querySelector('main').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'bookmark') {
+          if (persist.bookmarks.includes(id)) {
+            persist.bookmarks = persist.bookmarks.filter(x => x !== id);
+            showToast('已移出收藏');
+          } else {
+            persist.bookmarks.push(id);
+            showToast('已加入收藏');
+          }
+          saveState(); renderAll();
+        } else if (action === 'detail') {
+          openDetailModal(id, 'info');
+        } else if (action === 'ics') {
+          const c = findContestById(id);
+          if (c) downloadICS(c);
+        }
+      });
+
+      document.getElementById('btn-close-detail').addEventListener('click', closeDetailModal);
+      document.getElementById('btn-close-detail-bottom').addEventListener('click', closeDetailModal);
+      document.getElementById('detail-modal').addEventListener('click', e => { if (e.target.id === 'detail-modal') closeDetailModal(); });
+
+      document.getElementById('add-contest-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('add-name').value.trim();
+        const url = document.getElementById('add-url').value.trim();
+        if (!name || !url) return;
+        const regEndVal = document.getElementById('add-reg-end').value;
+        const startVal = document.getElementById('add-contest-start').value;
+        const newItem = {
+          id: 'custom-' + Date.now(),
+          name,
+          shortName: name,
+          hebutLevel: document.getElementById('add-level').value,
+          category: document.getElementById('add-category').value,
+          regEnd: regEndVal ? new Date(regEndVal).toISOString() : null,
+          contestStart: startVal ? new Date(startVal).toISOString() : null,
+          url,
+          urlLabel: '赛事链接',
+          prizeSummary: document.getElementById('add-prize').value.trim() || undefined,
+          scheduleText: '自定义竞赛节点',
+          notes: document.getElementById('add-notes').value.trim() || '用户自定义添加的竞赛监控项。'
+        };
+        persist.customContests.unshift(newItem);
+        persist.bookmarks.push(newItem.id);
+        saveState();
+        e.target.reset();
+        closeSettingsDrawer();
+        switchView('dashboard');
+        showToast(`已添加“${name}”`);
+      });
+    }
+
+    function copyShareUrl() {
+      const url = window.location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('已复制公开分享链接')).catch(() => fallbackCopy(url));
+      } else {
+        fallbackCopy(url);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('已复制公开分享链接'); } catch (e) { showToast('请直接复制浏览器地址栏链接'); }
+      document.body.removeChild(ta);
+    }
+
+    async function loadHostedData() {
+      if (window.location.protocol === 'file:') return;
+      try {
+        const res = await fetch('./contests.json', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.overrides && typeof data.overrides === 'object') {
+            Object.entries(data.overrides).forEach(([cid, patch]) => {
+              const target = FEATURED_CONTESTS.find(x => x.id === cid);
+              if (target) Object.assign(target, patch);
+            });
+          }
+          if (Array.isArray(data.extraContests)) {
+            data.extraContests.forEach(item => {
+              if (item && item.id && !FEATURED_CONTESTS.some(x => x.id === item.id)) {
+                FEATURED_CONTESTS.unshift(item);
+              }
+            });
+          }
+          if (data.rewards && typeof data.rewards === 'object') {
+            Object.assign(REWARD_INFO, data.rewards);
+          }
+        }
+      } catch (e) {}
+      try {
+        const resCf = await fetch('./live_cf.json', { cache: 'no-store' });
+        if (resCf.ok) {
+          const cfData = await resCf.json();
+          if (Array.isArray(cfData.contests) && cfData.contests.length > 0) {
+            liveCodeforces = cfData.contests;
+          }
+        }
+      } catch (e) {}
+      renderAll();
+    }
+
+    let tickInterval = null;
+    window.addEventListener('DOMContentLoaded', () => {
+      initEvents();
+      const shareBtn = document.getElementById('btn-share-link');
+      if (shareBtn) shareBtn.addEventListener('click', copyShareUrl);
+      renderAll();
+      if (tickInterval) clearInterval(tickInterval);
+      tickInterval = setInterval(tickCountdowns, 1000);
+      loadHostedData().then(() => syncCodeforces(false));
+    });
+  </script>
+</body>
+</html>
