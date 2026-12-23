@@ -1,0 +1,32 @@
+name: Daily Contest Sync
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # 每天北京时间 08:00 自动运行
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch latest Codeforces contests
+        run: python3 scripts/fetch_cf.py
+
+      - name: Commit updated live_cf.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live_cf.json
+          git diff --staged --quiet || git commit -m "chore: daily sync live_cf.json"
+          git push
