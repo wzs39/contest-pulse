@@ -1,4 +1,110 @@
 {
-  "updatedAt": "2026-12-23T00:00:00Z",
-  "contests": []
+  "updatedAt": "2026-12-23T13:22:53.164348Z",
+  "contests": [
+    {
+      "id": "cf-2305",
+      "name": "Codeforces Round 1143 (Div. 3)",
+      "shortName": "Codeforces #2305",
+      "hebutLevel": "INTL",
+      "category": "cs",
+      "isLiveApi": true,
+      "contestStart": "2026-12-24T14:35:00Z",
+      "contestEnd": "2026-12-24T17:05:00Z",
+      "url": "https://codeforces.com/contest/2305",
+      "urlLabel": "Codeforces",
+      "scheduleText": "每日自动同步 · 时长 2.5 小时",
+      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
+      "milestones": [
+        {
+          "label": "Codeforces 开赛",
+          "date": "2026-12-24T14:35:00Z",
+          "type": "contest"
+        }
+      ]
+    },
+    {
+      "id": "cf-2300",
+      "name": "Codeforces Round 1144 (Div. 2)",
+      "shortName": "Codeforces #2300",
+      "hebutLevel": "INTL",
+      "category": "cs",
+      "isLiveApi": true,
+      "contestStart": "2026-12-26T14:35:00Z",
+      "contestEnd": "2026-12-26T16:35:00Z",
+      "url": "https://codeforces.com/contest/2300",
+      "urlLabel": "Codeforces",
+      "scheduleText": "每日自动同步 · 时长 2.0 小时",
+      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
+      "milestones": [
+        {
+          "label": "Codeforces 开赛",
+          "date": "2026-12-26T14:35:00Z",
+          "type": "contest"
+        }
+      ]
+    },
+    {
+      "id": "cf-2301",
+      "name": "Good Bye 2026",
+      "shortName": "Codeforces #2301",
+      "hebutLevel": "INTL",
+      "category": "cs",
+      "isLiveApi": true,
+      "contestStart": "2026-12-29T14:35:00Z",
+      "contestEnd": "2026-12-29T17:35:00Z",
+      "url": "https://codeforces.com/contest/2301",
+      "urlLabel": "Codeforces",
+      "scheduleText": "每日自动同步 · 时长 3.0 小时",
+      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
+      "milestones": [
+        {
+          "label": "Codeforces 开赛",
+          "date": "2026-12-29T14:35:00Z",
+          "type": "contest"
+        }
+      ]
+    },
+    {
+      "id": "cf-2306",
+      "name": "Hello 2027",
+      "shortName": "Codeforces #2306",
+      "hebutLevel": "INTL",
+      "category": "cs",
+      "isLiveApi": true,
+      "contestStart": "2027-01-05T14:35:00Z",
+      "contestEnd": "2027-01-05T17:35:00Z",
+      "url": "https://codeforces.com/contest/2306",
+      "urlLabel": "Codeforces",
+      "scheduleText": "每日自动同步 · 时长 3.0 小时",
+      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
+      "milestones": [
+        {
+          "label": "Codeforces 开赛",
+          "date": "2027-01-05T14:35:00Z",
+          "type": "contest"
+        }
+      ]
+    },
+    {
+      "id": "cf-2307",
+      "name": "Codeforces Round (Div. 2)",
+      "shortName": "Codeforces #2307",
+      "hebutLevel": "INTL",
+      "category": "cs",
+      "isLiveApi": true,
+      "contestStart": "2027-01-07T14:35:00Z",
+      "contestEnd": "2027-01-07T16:35:00Z",
+      "url": "https://codeforces.com/contest/2307",
+      "urlLabel": "Codeforces",
+      "scheduleText": "每日自动同步 · 时长 2.0 小时",
+      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
+      "milestones": [
+        {
+          "label": "Codeforces 开赛",
+          "date": "2027-01-07T14:35:00Z",
+          "type": "contest"
+        }
+      ]
+    }
+  ]
 }
