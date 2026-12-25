@@ -1,27 +1,6 @@
 {
-  "updatedAt": "2026-12-24T03:54:22.549462Z",
+  "updatedAt": "2026-12-25T03:40:23.120287Z",
   "contests": [
-    {
-      "id": "cf-2305",
-      "name": "Codeforces Round 1143 (Div. 3)",
-      "shortName": "Codeforces #2305",
-      "hebutLevel": "INTL",
-      "category": "cs",
-      "isLiveApi": true,
-      "contestStart": "2026-12-24T14:35:00Z",
-      "contestEnd": "2026-12-24T17:05:00Z",
-      "url": "https://codeforces.com/contest/2305",
-      "urlLabel": "Codeforces",
-      "scheduleText": "每日自动同步 · 时长 2.5 小时",
-      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
-      "milestones": [
-        {
-          "label": "Codeforces 开赛",
-          "date": "2026-12-24T14:35:00Z",
-          "type": "contest"
-        }
-      ]
-    },
     {
       "id": "cf-2300",
       "name": "Codeforces Round 1144 (Div. 2)",
