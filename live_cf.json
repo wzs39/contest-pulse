@@ -1,27 +1,6 @@
 {
-  "updatedAt": "2026-12-29T05:06:34.756323Z",
+  "updatedAt": "2026-12-30T03:56:35.534244Z",
   "contests": [
-    {
-      "id": "cf-2301",
-      "name": "Good Bye 2026",
-      "shortName": "Codeforces #2301",
-      "hebutLevel": "INTL",
-      "category": "cs",
-      "isLiveApi": true,
-      "contestStart": "2026-12-29T14:35:00Z",
-      "contestEnd": "2026-12-29T17:35:00Z",
-      "url": "https://codeforces.com/contest/2301",
-      "urlLabel": "Codeforces",
-      "scheduleText": "每日自动同步 · 时长 3.0 小时",
-      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
-      "milestones": [
-        {
-          "label": "Codeforces 开赛",
-          "date": "2026-12-29T14:35:00Z",
-          "type": "contest"
-        }
-      ]
-    },
     {
       "id": "cf-2306",
       "name": "Hello 2027",
@@ -45,7 +24,7 @@
     },
     {
       "id": "cf-2307",
-      "name": "Codeforces Round (Div. 2)",
+      "name": "Codeforces Round 1145 (Div. 2)",
       "shortName": "Codeforces #2307",
       "hebutLevel": "INTL",
       "category": "cs",
@@ -60,6 +39,27 @@
         {
           "label": "Codeforces 开赛",
           "date": "2027-01-07T14:35:00Z",
+          "type": "contest"
+        }
+      ]
+    },
+    {
+      "id": "cf-2308",
+      "name": "Educational Codeforces Round 198 (Rated for Div. 2)",
+      "shortName": "Codeforces #2308",
+      "hebutLevel": "INTL",
+      "category": "cs",
+      "isLiveApi": true,
+      "contestStart": "2027-01-12T14:35:00Z",
+      "contestEnd": "2027-01-12T16:35:00Z",
+      "url": "https://codeforces.com/contest/2308",
+      "urlLabel": "Codeforces",
+      "scheduleText": "每日自动同步 · 时长 2.0 小时",
+      "notes": "由 GitHub Actions 每日自动同步的最新 Codeforces 国际算法周赛。",
+      "milestones": [
+        {
+          "label": "Codeforces 开赛",
+          "date": "2027-01-12T14:35:00Z",
           "type": "contest"
         }
       ]
